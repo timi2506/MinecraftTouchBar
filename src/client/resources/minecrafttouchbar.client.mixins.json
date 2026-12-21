@@ -1,0 +1,16 @@
+{
+	"required": true,
+	"package": "com.timi2506.minecrafttouchbar.client.mixin",
+	"compatibilityLevel": "JAVA_25",
+	"client": [
+		"AdvancementToastMixin",
+		"InputConstantsMixin",
+		"KeyboardHandlerAccessor"
+	],
+	"injectors": {
+		"defaultRequire": 1
+	},
+	"overwrites": {
+		"requireAnnotations": true
+	}
+}

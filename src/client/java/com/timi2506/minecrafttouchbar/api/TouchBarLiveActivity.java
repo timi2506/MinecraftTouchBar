@@ -1,0 +1,264 @@
+package com.timi2506.minecrafttouchbar.api;
+
+import com.timi2506.minecrafttouchbar.client.liveactivity.PngEncoder;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.resources.Identifier;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
+
+/**
+ * Immutable specification for a full-width Touch Bar Live Activity banner/dialogue.
+ */
+public class TouchBarLiveActivity {
+    private final String id;
+    private final String pluginId;
+    private final String title;
+    private final String subtitle;
+    private final int titleColor;
+    private final int subtitleColor;
+    private final int backgroundColor;
+    private final int flashColor;
+    private final int flashCount;
+    private final boolean dismissible;
+    private final byte[] iconPng;
+    private final ItemStack previewItem;
+    private final int[] previewFace8x8;
+    private final long durationMs;
+    private final LiveActivityPriority priority;
+    private final List<LiveActivityButton> buttons;
+    private final Runnable onDismiss;
+
+    private TouchBarLiveActivity(Builder builder) {
+        this.id = builder.id;
+        this.pluginId = builder.pluginId;
+        this.title = builder.title;
+        this.subtitle = builder.subtitle;
+        this.titleColor = builder.titleColor;
+        this.subtitleColor = builder.subtitleColor;
+        this.backgroundColor = builder.backgroundColor;
+        this.flashColor = builder.flashColor;
+        this.flashCount = builder.flashCount;
+        this.dismissible = builder.dismissible;
+        this.iconPng = builder.iconPng;
+        this.previewItem = builder.previewItem;
+        this.previewFace8x8 = builder.previewFace8x8;
+        this.durationMs = builder.durationMs;
+        this.priority = builder.priority;
+        this.buttons = Collections.unmodifiableList(new ArrayList<>(builder.buttons));
+        this.onDismiss = builder.onDismiss;
+    }
+
+    public String getId() {
+        return id;
+    }
+
+    public String getPluginId() {
+        return pluginId;
+    }
+
+    public String getTitle() {
+        return title;
+    }
+
+    public String getSubtitle() {
+        return subtitle;
+    }
+
+    public int getTitleColor() {
+        return titleColor;
+    }
+
+    public int getSubtitleColor() {
+        return subtitleColor;
+    }
+
+    public int getBackgroundColor() {
+        return backgroundColor;
+    }
+
+    public int getFlashColor() {
+        return flashColor;
+    }
+
+    public int getFlashCount() {
+        return flashCount;
+    }
+
+    public boolean isDismissible() {
+        return dismissible;
+    }
+
+    public byte[] getIconPng() {
+        return iconPng;
+    }
+
+    public ItemStack getPreviewItem() {
+        return previewItem;
+    }
+
+    public int[] getPreviewFace8x8() {
+        return previewFace8x8;
+    }
+
+    public long getDurationMs() {
+        return durationMs;
+    }
+
+    public LiveActivityPriority getPriority() {
+        return priority;
+    }
+
+    public List<LiveActivityButton> getButtons() {
+        return buttons;
+    }
+
+    public Runnable getOnDismiss() {
+        return onDismiss;
+    }
+
+    public static Builder builder(String id) {
+        return new Builder(id);
+    }
+
+    public static final class Builder {
+        private final String id;
+        private String pluginId = "";
+        private String title = "";
+        private String subtitle = "";
+        private int titleColor = 0xFFFFFF00;
+        private int subtitleColor = 0xFFFFFFFF;
+        private int backgroundColor = 0xFF212121;
+        private int flashColor = 0xFF555555;
+        private int flashCount = 0;
+        private boolean dismissible = false;
+        private byte[] iconPng = null;
+        private ItemStack previewItem = ItemStack.EMPTY;
+        private int[] previewFace8x8 = null;
+        private long durationMs = 5000;
+        private LiveActivityPriority priority = LiveActivityPriority.NORMAL;
+        private final List<LiveActivityButton> buttons = new ArrayList<>();
+        private Runnable onDismiss = null;
+
+        private Builder(String id) {
+            this.id = (id != null && !id.isEmpty()) ? id : "live_" + System.nanoTime();
+        }
+
+        public Builder pluginId(String pluginId) {
+            this.pluginId = pluginId != null ? pluginId : "";
+            return this;
+        }
+
+        public Builder title(String title) {
+            this.title = title != null ? title : "";
+            return this;
+        }
+
+        public Builder subtitle(String subtitle) {
+            this.subtitle = subtitle != null ? subtitle : "";
+            return this;
+        }
+
+        public Builder titleColor(int argbColor) {
+            this.titleColor = argbColor;
+            return this;
+        }
+
+        public Builder subtitleColor(int argbColor) {
+            this.subtitleColor = argbColor;
+            return this;
+        }
+
+        public Builder backgroundColor(int argbColor) {
+            this.backgroundColor = argbColor;
+            return this;
+        }
+
+        public Builder flashColor(int argbColor) {
+            this.flashColor = argbColor;
+            return this;
+        }
+
+        public Builder flashCount(int flashCount) {
+            this.flashCount = Math.max(0, flashCount);
+            return this;
+        }
+
+        public Builder dismissible(boolean dismissible) {
+            this.dismissible = dismissible;
+            return this;
+        }
+
+        public Builder iconPng(byte[] pngBytes) {
+            this.iconPng = pngBytes;
+            this.previewFace8x8 = null;
+            return this;
+        }
+
+        public Builder iconItem(String itemId) {
+            this.iconPng = TouchBarIcons.fromItemId(itemId);
+            this.previewFace8x8 = null;
+            if (itemId != null && !itemId.isEmpty()) {
+                try {
+                    Identifier ident = itemId.contains(":") ? Identifier.parse(itemId) : Identifier.fromNamespaceAndPath("minecraft", itemId);
+                    Item item = BuiltInRegistries.ITEM.getValue(ident);
+                    if (item != null && item != Items.AIR) {
+                        this.previewItem = new ItemStack(item);
+                    }
+                } catch (Exception ignored) {
+                }
+            }
+            return this;
+        }
+
+        public Builder iconItemStack(ItemStack stack) {
+            if (stack != null && !stack.isEmpty()) {
+                this.previewItem = stack.copy();
+                this.iconPng = TouchBarIcons.fromItemStack(stack);
+                this.previewFace8x8 = null;
+            }
+            return this;
+        }
+
+        public Builder iconPlayerHead(String playerName) {
+            int[] face = TouchBarIcons.extractPlayerFace8x8(playerName);
+            this.previewFace8x8 = face;
+            this.previewItem = ItemStack.EMPTY;
+            this.iconPng = PngEncoder.scaleAndEncodeArgb(8, 8, face, 2);
+            return this;
+        }
+
+        /**
+         * Duration in milliseconds. Pass 0 to remain visible until explicitly dismissed.
+         */
+        public Builder durationMs(long durationMs) {
+            this.durationMs = Math.max(0, durationMs);
+            return this;
+        }
+
+        public Builder priority(LiveActivityPriority priority) {
+            this.priority = priority != null ? priority : LiveActivityPriority.NORMAL;
+            return this;
+        }
+
+        public Builder addButton(LiveActivityButton button) {
+            if (button != null) {
+                this.buttons.add(button);
+            }
+            return this;
+        }
+
+        public Builder onDismiss(Runnable onDismiss) {
+            this.onDismiss = onDismiss;
+            return this;
+        }
+
+        public TouchBarLiveActivity build() {
+            return new TouchBarLiveActivity(this);
+        }
+    }
+}

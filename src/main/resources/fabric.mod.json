@@ -1,0 +1,44 @@
+{
+	"schemaVersion": 1,
+	"id": "minecrafttouchbar",
+	"version": "${version}",
+	"name": "MinecraftTouchBar",
+	"description": "macOS Touch Bar integration for Minecraft Java Edition. Displays hotbar, health/hunger/armor stats, camera perspectives, chat button, and custom command macros on the MacBook Touch Bar.",
+	"authors": [
+		"timi2506"
+	],
+	"contact": {},
+	"license": "MIT",
+	"icon": "assets/minecrafttouchbar/icon.png",
+	"environment": "client",
+	"entrypoints": {
+		"main": [
+			"com.timi2506.minecrafttouchbar.MinecraftTouchBar"
+		],
+		"client": [
+			"com.timi2506.minecrafttouchbar.client.MinecraftTouchBarClient"
+		],
+		"modmenu": [
+			"com.timi2506.minecrafttouchbar.client.integration.ModMenuIntegration"
+		],
+		"minecrafttouchbar": [
+			"com.timi2506.minecrafttouchbar.client.liveactivity.plugins.AdvancementLiveActivityPlugin",
+			"com.timi2506.minecrafttouchbar.client.liveactivity.plugins.HypixelPartyInvitePlugin",
+			"com.timi2506.minecrafttouchbar.client.liveactivity.plugins.TpaRequestPlugin"
+		]
+	},
+	"mixins": [
+		"minecrafttouchbar.mixins.json",
+		{
+			"config": "minecrafttouchbar.client.mixins.json",
+			"environment": "client"
+		}
+	],
+	"depends": {
+		"fabricloader": ">=0.20.1",
+		"minecraft": "~26.2",
+		"java": ">=25",
+		"fabric-api": "*",
+		"cloth-config": ">=26.2"
+	}
+}
