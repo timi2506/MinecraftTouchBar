@@ -1,7 +1,6 @@
 package com.timi2506.minecrafttouchbar.client.gui;
 
 import net.minecraft.client.gui.GuiGraphicsExtractor;
-import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.input.MouseButtonEvent;
@@ -16,25 +15,30 @@ import java.util.List;
 import java.util.Locale;
 import java.util.function.Consumer;
 
+/**
+ * Adaptive, Hotwire-styled item icon picker screen.
+ */
 public class ItemPickerScreen extends Screen {
+    private record PickerLayout(
+            int shellX, int shellY, int shellW, int shellH,
+            int headerH, int contentX, int contentW,
+            int searchY, int gridX, int gridY, int gridW, int gridH,
+            int slotSize, int cols, int rows,
+            int scrollX
+    ) {
+    }
+
     private final Screen parent;
     private final String currentSelectedId;
     private final Consumer<String> onSelect;
 
     private EditBox searchBox;
-    private Button clearBtn;
-    private Button cancelBtn;
-
     private final List<Item> allItems = new ArrayList<>();
     private final List<Item> filteredItems = new ArrayList<>();
     private String lastSearch = "";
 
     private int scrollOffsetRows = 0;
     private boolean isDraggingScrollbar = false;
-
-    private static final int COLS = 12;
-    private static final int ROWS = 7;
-    private static final int SLOT_SIZE = 22;
 
     public ItemPickerScreen(Screen parent, String currentSelectedId, Consumer<String> onSelect) {
         super(Component.literal("Choose Item Icon"));
@@ -43,44 +47,57 @@ public class ItemPickerScreen extends Screen {
         this.onSelect = onSelect;
 
         for (Item item : BuiltInRegistries.ITEM) {
-            allItems.add(item);
+            this.allItems.add(item);
         }
-        filteredItems.addAll(allItems);
+        this.filteredItems.addAll(this.allItems);
+    }
+
+    private PickerLayout computeLayout() {
+        int marginX = this.width < 400 ? 8 : Math.min(28, this.width / 18);
+        int marginY = this.height < 260 ? 8 : Math.min(24, this.height / 18);
+        int shellW = Math.max(240, Math.min(this.width - marginX * 2, 620));
+        int shellH = Math.max(180, Math.min(this.height - marginY * 2, 420));
+        int shellX = (this.width - shellW) / 2;
+        int shellY = (this.height - shellH) / 2;
+
+        int headerH = 32;
+        int padX = shellW < 340 ? 10 : 14;
+        int contentX = shellX + padX;
+        int contentW = shellW - padX * 2;
+        int searchY = shellY + headerH + 8;
+
+        int gridY = searchY + 26;
+        int footerH = 18;
+        int availH = Math.max(48, (shellY + shellH - footerH) - gridY);
+
+        int slotSize = shellW < 360 ? 22 : 24;
+        int cols = Math.max(6, (contentW - 8) / slotSize);
+        int rows = Math.max(2, availH / slotSize);
+        int gridW = cols * slotSize;
+        int gridH = rows * slotSize;
+        int gridX = contentX + Math.max(0, (contentW - 8 - gridW) / 2);
+        int scrollX = gridX + gridW + 4;
+
+        return new PickerLayout(
+                shellX, shellY, shellW, shellH,
+                headerH, contentX, contentW,
+                searchY, gridX, gridY, gridW, gridH,
+                slotSize, cols, rows, scrollX
+        );
     }
 
     @Override
     protected void init() {
         this.clearWidgets();
+        PickerLayout l = computeLayout();
 
-        int centerX = this.width / 2;
-        int gridW = COLS * SLOT_SIZE;
-        int gridX = centerX - gridW / 2;
-
-        // Search Input Box
-        this.searchBox = new EditBox(this.font, gridX, 26, gridW - 130, 20, Component.literal("Search"));
-        this.searchBox.setHint(Component.literal("Search items..."));
+        this.searchBox = new EditBox(this.font, l.contentX() + 6, l.searchY() + 5, l.contentW() - 12, 12, Component.literal("Search"));
+        this.searchBox.setBordered(false);
+        this.searchBox.setTextColor(TouchBarUi.TEXT);
+        this.searchBox.setHint(Component.literal("Search items by name or ID..."));
         this.searchBox.setValue(this.lastSearch);
         this.searchBox.setResponder(this::updateSearchFilter);
         this.addRenderableWidget(this.searchBox);
-
-        // Clear Icon Button
-        this.clearBtn = Button.builder(Component.literal("✕ No Icon"), btn -> {
-            if (this.onSelect != null) {
-                this.onSelect.accept("");
-            }
-            if (this.minecraft != null) {
-                this.minecraft.gui.setScreen(this.parent);
-            }
-        }).bounds(gridX + gridW - 125, 26, 60, 20).build();
-        this.addRenderableWidget(this.clearBtn);
-
-        // Cancel Button
-        this.cancelBtn = Button.builder(Component.literal("Cancel"), btn -> {
-            if (this.minecraft != null) {
-                this.minecraft.gui.setScreen(this.parent);
-            }
-        }).bounds(gridX + gridW - 60, 26, 60, 20).build();
-        this.addRenderableWidget(this.cancelBtn);
 
         this.setInitialFocus(this.searchBox);
     }
@@ -102,14 +119,113 @@ public class ItemPickerScreen extends Screen {
                 }
             }
         }
-
         this.scrollOffsetRows = 0;
     }
 
     @Override
+    public void extractBackground(GuiGraphicsExtractor extractor, int mouseX, int mouseY, float partialTick) {
+        if (this.minecraft != null && this.minecraft.level == null) {
+            this.extractPanorama(extractor, partialTick);
+        }
+        this.extractBlurredBackground(extractor);
+        extractor.fill(0, 0, this.width, this.height, TouchBarUi.BACKDROP);
+    }
+
+    @Override
+    public void extractRenderState(GuiGraphicsExtractor extractor, int mouseX, int mouseY, float partialTick) {
+        PickerLayout l = computeLayout();
+        TouchBarUi.drawPanel(extractor, l.shellX(), l.shellY(), l.shellW(), l.shellH());
+
+        // Header
+        extractor.fill(l.shellX() + 1, l.shellY() + 1, l.shellX() + l.shellW() - 1, l.shellY() + l.headerH(), TouchBarUi.SIDEBAR);
+        extractor.fill(l.shellX() + 1, l.shellY() + l.headerH() - 1, l.shellX() + l.shellW() - 1, l.shellY() + l.headerH(), TouchBarUi.HAIRLINE);
+
+        int btnY = l.shellY() + (l.headerH() - 18) / 2;
+        int cancelW = 54;
+        int cancelX = l.shellX() + l.shellW() - cancelW - 10;
+        boolean cancelHover = TouchBarUi.hit(mouseX, mouseY, cancelX, btnY, cancelW, 18);
+        TouchBarUi.drawButton(extractor, this.font, cancelX, btnY, cancelW, 18, "Cancel", cancelHover, false, false);
+
+        int clearW = 58;
+        int clearX = cancelX - clearW - 6;
+        boolean clearHover = TouchBarUi.hit(mouseX, mouseY, clearX, btnY, clearW, 18);
+        TouchBarUi.drawButton(extractor, this.font, clearX, btnY, clearW, 18, "No Icon", clearHover, false, false);
+
+        int maxTitleW = Math.max(40, clearX - (l.shellX() + 12) - 8);
+        extractor.text(this.font, TouchBarUi.clipText(this.font, "Choose Item Icon", maxTitleW),
+                l.shellX() + 12, l.shellY() + (l.headerH() - 8) / 2, TouchBarUi.TEXT);
+
+        // Search input well
+        TouchBarUi.drawInputWell(extractor, l.contentX(), l.searchY(), l.contentW(), 18,
+                this.searchBox != null && this.searchBox.isFocused());
+
+        // Item Grid
+        int maxRows = (int) Math.ceil((double) this.filteredItems.size() / l.cols());
+        int maxScroll = Math.max(0, maxRows - l.rows());
+        if (this.scrollOffsetRows > maxScroll) {
+            this.scrollOffsetRows = maxScroll;
+        }
+
+        TouchBarUi.drawBox(extractor, l.gridX() - 2, l.gridY() - 2, l.gridW() + 4, l.gridH() + 4,
+                0xFF0E0A16, TouchBarUi.BORDER);
+
+        ItemStack hoveredStack = null;
+        int startIdx = this.scrollOffsetRows * l.cols();
+        int itemOffset = (l.slotSize() - 16) / 2;
+
+        for (int r = 0; r < l.rows(); r++) {
+            for (int c = 0; c < l.cols(); c++) {
+                int itemIdx = startIdx + r * l.cols() + c;
+                int sx = l.gridX() + c * l.slotSize();
+                int sy = l.gridY() + r * l.slotSize();
+
+                boolean hovered = TouchBarUi.hit(mouseX, mouseY, sx, sy, l.slotSize(), l.slotSize());
+
+                if (itemIdx < this.filteredItems.size()) {
+                    Item item = this.filteredItems.get(itemIdx);
+                    ItemStack stack = new ItemStack(item);
+                    Identifier id = BuiltInRegistries.ITEM.getKey(item);
+                    boolean selected = id.toString().equalsIgnoreCase(this.currentSelectedId);
+
+                    int fill = selected ? TouchBarUi.withAlpha(TouchBarUi.ACCENT, 0.22f)
+                            : (hovered ? TouchBarUi.SURFACE_HOVER : TouchBarUi.SURFACE);
+                    int border = selected ? TouchBarUi.ACCENT
+                            : (hovered ? TouchBarUi.BORDER_HOVER : TouchBarUi.HAIRLINE);
+                    TouchBarUi.drawBox(extractor, sx, sy, l.slotSize(), l.slotSize(), fill, border);
+                    extractor.item(stack, sx + itemOffset, sy + itemOffset);
+
+                    if (hovered) {
+                        hoveredStack = stack;
+                    }
+                } else {
+                    TouchBarUi.drawBox(extractor, sx, sy, l.slotSize(), l.slotSize(), 0xFF110C1A, TouchBarUi.HAIRLINE);
+                }
+            }
+        }
+
+        // Scrollbar
+        if (maxScroll > 0) {
+            boolean sbHover = this.isDraggingScrollbar || TouchBarUi.hit(mouseX, mouseY, l.scrollX() - 2, l.gridY(), 8, l.gridH());
+            TouchBarUi.drawScrollbar(extractor, l.scrollX(), l.gridY(), l.gridH(),
+                    this.scrollOffsetRows, maxScroll, maxRows, l.rows(), sbHover);
+        }
+
+        // Footer count
+        String countStr = this.filteredItems.size() + (this.filteredItems.size() == 1 ? " item" : " items");
+        extractor.text(this.font, countStr, l.contentX(), l.shellY() + l.shellH() - 13, TouchBarUi.TEXT_FAINT);
+
+        super.extractRenderState(extractor, mouseX, mouseY, partialTick);
+
+        if (hoveredStack != null) {
+            extractor.setTooltipForNextFrame(this.font, hoveredStack, mouseX, mouseY);
+        }
+    }
+
+    @Override
     public boolean mouseScrolled(double mouseX, double mouseY, double horizontalAmount, double verticalAmount) {
-        int maxRows = (int) Math.ceil((double) this.filteredItems.size() / COLS);
-        int maxScroll = Math.max(0, maxRows - ROWS);
+        PickerLayout l = computeLayout();
+        int maxRows = (int) Math.ceil((double) this.filteredItems.size() / l.cols());
+        int maxScroll = Math.max(0, maxRows - l.rows());
         if (verticalAmount != 0 && maxScroll > 0) {
             this.scrollOffsetRows = (int) Math.max(0, Math.min(maxScroll, this.scrollOffsetRows - Math.signum(verticalAmount) * 2));
             return true;
@@ -125,18 +241,30 @@ public class ItemPickerScreen extends Screen {
 
         double mouseX = event.x();
         double mouseY = event.y();
+        PickerLayout l = computeLayout();
 
-        int centerX = this.width / 2;
-        int gridW = COLS * SLOT_SIZE;
-        int gridH = ROWS * SLOT_SIZE;
-        int gridX = centerX - gridW / 2;
-        int gridY = 54;
+        int btnY = l.shellY() + (l.headerH() - 18) / 2;
+        int cancelW = 54;
+        int cancelX = l.shellX() + l.shellW() - cancelW - 10;
+        if (TouchBarUi.hit(mouseX, mouseY, cancelX, btnY, cancelW, 18)) {
+            onClose();
+            return true;
+        }
 
-        // Check grid click
-        if (mouseX >= gridX && mouseX < gridX + gridW && mouseY >= gridY && mouseY < gridY + gridH) {
-            int col = (int) ((mouseX - gridX) / SLOT_SIZE);
-            int row = (int) ((mouseY - gridY) / SLOT_SIZE);
-            int idx = (this.scrollOffsetRows + row) * COLS + col;
+        int clearW = 58;
+        int clearX = cancelX - clearW - 6;
+        if (TouchBarUi.hit(mouseX, mouseY, clearX, btnY, clearW, 18)) {
+            if (this.onSelect != null) {
+                this.onSelect.accept("");
+            }
+            onClose();
+            return true;
+        }
+
+        if (TouchBarUi.hit(mouseX, mouseY, l.gridX(), l.gridY(), l.gridW(), l.gridH())) {
+            int col = (int) ((mouseX - l.gridX()) / l.slotSize());
+            int row = (int) ((mouseY - l.gridY()) / l.slotSize());
+            int idx = (this.scrollOffsetRows + row) * l.cols() + col;
 
             if (idx >= 0 && idx < this.filteredItems.size()) {
                 Item item = this.filteredItems.get(idx);
@@ -144,18 +272,14 @@ public class ItemPickerScreen extends Screen {
                 if (this.onSelect != null) {
                     this.onSelect.accept(id.toString());
                 }
-                if (this.minecraft != null) {
-                    this.minecraft.gui.setScreen(this.parent);
-                }
+                onClose();
                 return true;
             }
         }
 
-        // Check scrollbar click
-        int scrollBarX = gridX + gridW + 4;
-        if (mouseX >= scrollBarX && mouseX <= scrollBarX + 8 && mouseY >= gridY && mouseY <= gridY + gridH) {
+        if (TouchBarUi.hit(mouseX, mouseY, l.scrollX() - 2, l.gridY(), 10, l.gridH())) {
             this.isDraggingScrollbar = true;
-            updateScrollbarDrag(mouseY, gridY, gridH);
+            updateScrollbarDrag(mouseY, l);
             return true;
         }
 
@@ -165,10 +289,7 @@ public class ItemPickerScreen extends Screen {
     @Override
     public boolean mouseDragged(MouseButtonEvent event, double dragX, double dragY) {
         if (this.isDraggingScrollbar) {
-            int centerX = this.width / 2;
-            int gridH = ROWS * SLOT_SIZE;
-            int gridY = 54;
-            updateScrollbarDrag(event.y(), gridY, gridH);
+            updateScrollbarDrag(event.y(), computeLayout());
             return true;
         }
         return super.mouseDragged(event, dragX, dragY);
@@ -180,102 +301,13 @@ public class ItemPickerScreen extends Screen {
         return super.mouseReleased(event);
     }
 
-    private void updateScrollbarDrag(double mouseY, int gridY, int gridH) {
-        int maxRows = (int) Math.ceil((double) this.filteredItems.size() / COLS);
-        int maxScroll = Math.max(0, maxRows - ROWS);
+    private void updateScrollbarDrag(double mouseY, PickerLayout l) {
+        int maxRows = (int) Math.ceil((double) this.filteredItems.size() / l.cols());
+        int maxScroll = Math.max(0, maxRows - l.rows());
         if (maxScroll <= 0) return;
 
-        double rel = (mouseY - gridY) / (double) gridH;
+        double rel = (mouseY - l.gridY()) / (double) Math.max(1, l.gridH());
         this.scrollOffsetRows = (int) Math.max(0, Math.min(maxScroll, Math.round(rel * maxScroll)));
-    }
-
-    @Override
-    public void extractRenderState(GuiGraphicsExtractor extractor, int mouseX, int mouseY, float partialTick) {
-        this.extractMenuBackground(extractor);
-
-        int centerX = this.width / 2;
-        int gridW = COLS * SLOT_SIZE;
-        int gridH = ROWS * SLOT_SIZE;
-        int gridX = centerX - gridW / 2;
-        int gridY = 54;
-
-        // Title
-        extractor.centeredText(this.font, "Choose Item Icon for Button", centerX, 10, 0xFFFFFFFF);
-
-        // Grid container background frame
-        extractor.fill(gridX - 3, gridY - 3, gridX + gridW + 3, gridY + gridH + 3, 0xFF181818);
-        extractor.fill(gridX - 2, gridY - 2, gridX + gridW + 2, gridY + gridH + 2, 0xFF282828);
-        extractor.fill(gridX, gridY, gridX + gridW, gridY + gridH, 0xFF141414);
-
-        int maxRows = (int) Math.ceil((double) this.filteredItems.size() / COLS);
-        int maxScroll = Math.max(0, maxRows - ROWS);
-        if (this.scrollOffsetRows > maxScroll) {
-            this.scrollOffsetRows = maxScroll;
-        }
-
-        ItemStack hoveredStack = null;
-
-        // Draw Slots & Items
-        int startIdx = this.scrollOffsetRows * COLS;
-        for (int r = 0; r < ROWS; r++) {
-            for (int c = 0; c < COLS; c++) {
-                int itemIdx = startIdx + r * COLS + c;
-                int slotX = gridX + c * SLOT_SIZE;
-                int slotY = gridY + r * SLOT_SIZE;
-
-                // Slot bevel box
-                extractor.fill(slotX, slotY, slotX + SLOT_SIZE, slotY + SLOT_SIZE, 0xFF202020);
-                extractor.fill(slotX, slotY, slotX + SLOT_SIZE, slotY + 1, 0xFF101010);
-                extractor.fill(slotX, slotY, slotX + 1, slotY + SLOT_SIZE, 0xFF101010);
-                extractor.fill(slotX, slotY + SLOT_SIZE - 1, slotX + SLOT_SIZE, slotY + SLOT_SIZE, 0xFF353535);
-                extractor.fill(slotX + SLOT_SIZE - 1, slotY, slotX + SLOT_SIZE, slotY + SLOT_SIZE, 0xFF353535);
-
-                if (itemIdx < this.filteredItems.size()) {
-                    Item item = this.filteredItems.get(itemIdx);
-                    ItemStack stack = new ItemStack(item);
-                    Identifier id = BuiltInRegistries.ITEM.getKey(item);
-
-                    // Selected highlight
-                    if (id.toString().equalsIgnoreCase(this.currentSelectedId)) {
-                        extractor.fill(slotX + 1, slotY + 1, slotX + SLOT_SIZE - 1, slotY + SLOT_SIZE - 1, 0x5555FF55);
-                        extractor.fill(slotX + 1, slotY + 1, slotX + SLOT_SIZE - 1, slotY + 2, 0xFF55FF55);
-                        extractor.fill(slotX + 1, slotY + 1, slotX + 2, slotY + SLOT_SIZE - 1, 0xFF55FF55);
-                        extractor.fill(slotX + 1, slotY + SLOT_SIZE - 2, slotX + SLOT_SIZE - 1, slotY + SLOT_SIZE - 1, 0xFF55FF55);
-                        extractor.fill(slotX + SLOT_SIZE - 2, slotY + 1, slotX + SLOT_SIZE - 1, slotY + SLOT_SIZE - 1, 0xFF55FF55);
-                    }
-
-                    // Hover highlight
-                    boolean hovered = (mouseX >= slotX && mouseX < slotX + SLOT_SIZE && mouseY >= slotY && mouseY < slotY + SLOT_SIZE);
-                    if (hovered) {
-                        extractor.fill(slotX + 1, slotY + 1, slotX + SLOT_SIZE - 1, slotY + SLOT_SIZE - 1, 0x80FFFFFF);
-                        hoveredStack = stack;
-                    }
-
-                    extractor.item(stack, slotX + 3, slotY + 3);
-                }
-            }
-        }
-
-        // Draw Scrollbar
-        int scrollBarX = gridX + gridW + 4;
-        extractor.fill(scrollBarX, gridY, scrollBarX + 6, gridY + gridH, 0xFF1A1A1A);
-        if (maxScroll > 0) {
-            int thumbH = Math.max(16, (int) ((ROWS / (double) Math.max(ROWS, maxRows)) * gridH));
-            int thumbY = gridY + (int) ((this.scrollOffsetRows / (double) maxScroll) * (gridH - thumbH));
-            extractor.fill(scrollBarX, thumbY, scrollBarX + 6, thumbY + thumbH, 0xFF888888);
-            extractor.fill(scrollBarX, thumbY, scrollBarX + 6, thumbY + 1, 0xFFCCCCCC);
-        }
-
-        // Footer info text
-        String countStr = String.format("%d items found", this.filteredItems.size());
-        extractor.text(this.font, countStr, gridX, gridY + gridH + 6, 0xFFAAAAAA);
-
-        super.extractRenderState(extractor, mouseX, mouseY, partialTick);
-
-        // Draw hovered tooltip on top
-        if (hoveredStack != null) {
-            extractor.setTooltipForNextFrame(this.font, hoveredStack, mouseX, mouseY);
-        }
     }
 
     @Override

@@ -10,7 +10,6 @@ import com.timi2506.minecrafttouchbar.client.liveactivity.plugins.TpaRequestPlug
 import com.timi2506.minecrafttouchbar.client.touchbar.TouchBarManager;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
-import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
@@ -22,12 +21,16 @@ import java.util.List;
  * Configuration, testing, and plugin management screen for Touch Bar Live Activities.
  */
 public class LiveActivitiesScreen extends Screen {
+    private record LiveLayout(
+            int shellX, int shellY, int shellW, int shellH,
+            int headerH, int contentX, int contentW,
+            int barX, int barY, int barW, int barH,
+            int toggleY, int testY, int testCols, int testRows,
+            int listTop, int listBottom, int gridW
+    ) {
+    }
+
     private final Screen parent;
-    private Button toggleLiveBtn;
-    private Button testAchievementBtn;
-    private Button testPartyBtn;
-    private Button testTpaBtn;
-    private Button backBtn;
     private int pluginScrollOffset = 0;
 
     public LiveActivitiesScreen(Screen parent) {
@@ -35,52 +38,44 @@ public class LiveActivitiesScreen extends Screen {
         this.parent = parent;
     }
 
+    private LiveLayout computeLayout() {
+        int marginX = this.width < 440 ? 8 : Math.min(28, this.width / 20);
+        int marginY = this.height < 280 ? 8 : Math.min(22, this.height / 20);
+        int shellW = Math.max(260, Math.min(this.width - marginX * 2, 760));
+        int shellH = Math.max(200, Math.min(this.height - marginY * 2, 540));
+        int shellX = (this.width - shellW) / 2;
+        int shellY = (this.height - shellH) / 2;
+
+        int headerH = 34;
+        int padX = shellW < 400 ? 10 : 16;
+        int contentX = shellX + padX;
+        int contentW = Math.max(120, shellW - padX * 2);
+
+        int barX = contentX;
+        int barY = shellY + headerH + 20;
+        int barW = contentW;
+        int barH = 38;
+
+        int toggleY = barY + barH + 10;
+        int testY = toggleY + 42;
+        int testCols = contentW < 360 ? 2 : 3;
+        int testRows = (int) Math.ceil(3.0 / testCols);
+        int listTop = testY + testRows * 26 + 16;
+        int listBottom = shellY + shellH - 10;
+        int gridW = Math.max(100, contentW - 8);
+
+        return new LiveLayout(
+                shellX, shellY, shellW, shellH,
+                headerH, contentX, contentW,
+                barX, barY, barW, barH,
+                toggleY, testY, testCols, testRows,
+                listTop, listBottom, gridW
+        );
+    }
+
     @Override
     protected void init() {
         this.clearWidgets();
-
-        int centerX = this.width / 2;
-        ModConfig cfg = ModConfig.get();
-
-        // Top controls row (below the live Touch Bar preview strip)
-        int btnY = 74;
-        this.toggleLiveBtn = Button.builder(
-                Component.literal("Live: " + (cfg.enableLiveActivities ? "ON" : "OFF")),
-                btn -> {
-                    cfg.enableLiveActivities = !cfg.enableLiveActivities;
-                    cfg.save();
-                    btn.setMessage(Component.literal("Live: " + (cfg.enableLiveActivities ? "ON" : "OFF")));
-                    if (!cfg.enableLiveActivities) {
-                        LiveActivityManager.dismissAll();
-                    }
-                }
-        ).bounds(centerX - 230, btnY, 82, 20).build();
-        this.addRenderableWidget(this.toggleLiveBtn);
-
-        this.testAchievementBtn = Button.builder(
-                Component.literal("🏆 Advancement"),
-                btn -> AdvancementLiveActivityPlugin.triggerDemoAdvancement()
-        ).bounds(centerX - 144, btnY, 120, 20).build();
-        this.addRenderableWidget(this.testAchievementBtn);
-
-        this.testPartyBtn = Button.builder(
-                Component.literal("🎉 Party Invite"),
-                btn -> HypixelPartyInvitePlugin.triggerDemoPartyInvite()
-        ).bounds(centerX - 20, btnY, 120, 20).build();
-        this.addRenderableWidget(this.testPartyBtn);
-
-        this.testTpaBtn = Button.builder(
-                Component.literal("🌀 Test TPA"),
-                btn -> TpaRequestPlugin.triggerDemoTpaRequest()
-        ).bounds(centerX + 104, btnY, 126, 20).build();
-        this.addRenderableWidget(this.testTpaBtn);
-
-        // Bottom Back button
-        this.backBtn = Button.builder(Component.literal("← Back to Touch Bar Editor"), btn -> onClose())
-                .bounds(centerX - 95, this.height - 28, 190, 20)
-                .build();
-        this.addRenderableWidget(this.backBtn);
-
         syncNormalPreviewToTouchBar();
     }
 
@@ -102,11 +97,19 @@ public class LiveActivitiesScreen extends Screen {
     }
 
     @Override
+    public void extractBackground(GuiGraphicsExtractor extractor, int mouseX, int mouseY, float partialTick) {
+        if (this.minecraft != null && this.minecraft.level == null) {
+            this.extractPanorama(extractor, partialTick);
+        }
+        this.extractBlurredBackground(extractor);
+        extractor.fill(0, 0, this.width, this.height, TouchBarUi.BACKDROP);
+    }
+
+    @Override
     public boolean mouseScrolled(double mouseX, double mouseY, double horizontalAmount, double verticalAmount) {
+        LiveLayout l = computeLayout();
         List<LiveActivityManager.PluginContainerInfo> plugins = LiveActivityManager.getRegisteredPlugins();
-        int listTop = 114;
-        int listBottom = this.height - 38;
-        int visibleRows = Math.max(1, (listBottom - listTop) / 42);
+        int visibleRows = Math.max(1, (l.listBottom() - l.listTop()) / 46);
         int maxScroll = Math.max(0, plugins.size() - visibleRows);
         if (verticalAmount != 0 && maxScroll > 0) {
             this.pluginScrollOffset = (int) Math.max(0, Math.min(maxScroll, this.pluginScrollOffset - Math.signum(verticalAmount)));
@@ -120,39 +123,64 @@ public class LiveActivitiesScreen extends Screen {
         if (event.button() == 0) {
             double mouseX = event.x();
             double mouseY = event.y();
+            LiveLayout l = computeLayout();
+            ModConfig cfg = ModConfig.get();
 
-            int centerX = this.width / 2;
-            int barW = 460;
-            int barH = 38;
-            int barX = centerX - barW / 2;
-            int barY = 26;
-
-            TouchBarLiveActivity active = LiveActivityManager.getCurrentActivity();
-            if (active != null && handleLiveActivityPreviewClick(barX, barY, barW, barH, mouseX, mouseY, active, this.font)) {
+            // Header Back button
+            int backW = 68;
+            int backX = l.shellX() + l.shellW() - backW - 10;
+            int backY = l.shellY() + (l.headerH() - 20) / 2;
+            if (TouchBarUi.hit(mouseX, mouseY, backX, backY, backW, 20)) {
+                onClose();
                 return true;
             }
 
-            // Check plugin enable/disable toggle buttons
-            List<LiveActivityManager.PluginContainerInfo> plugins = LiveActivityManager.getRegisteredPlugins();
-            int listTop = 114;
-            int listBottom = this.height - 38;
-            int rowH = 38;
-            int spacing = 4;
+            // Live activity preview bar click
+            TouchBarLiveActivity active = LiveActivityManager.getCurrentActivity();
+            if (active != null && handleLiveActivityPreviewClick(l.barX() + 1, l.barY() + 1, l.barW() - 2, l.barH() - 2, mouseX, mouseY, active, this.font)) {
+                return true;
+            }
 
+            // Enable Live Activities toggle row
+            if (TouchBarUi.hit(mouseX, mouseY, l.contentX(), l.toggleY(), l.contentW(), 36)) {
+                cfg.enableLiveActivities = !cfg.enableLiveActivities;
+                cfg.save();
+                if (!cfg.enableLiveActivities) {
+                    LiveActivityManager.dismissAll();
+                }
+                return true;
+            }
+
+            // Test trigger buttons
+            int btnGap = 6;
+            int btnW = (l.contentW() - btnGap * (l.testCols() - 1)) / l.testCols();
+            for (int i = 0; i < 3; i++) {
+                int col = i % l.testCols();
+                int row = i / l.testCols();
+                int bx = l.contentX() + col * (btnW + btnGap);
+                int by = l.testY() + row * 26;
+                if (TouchBarUi.hit(mouseX, mouseY, bx, by, btnW, 20)) {
+                    switch (i) {
+                        case 0 -> AdvancementLiveActivityPlugin.triggerDemoAdvancement();
+                        case 1 -> HypixelPartyInvitePlugin.triggerDemoPartyInvite();
+                        case 2 -> TpaRequestPlugin.triggerDemoTpaRequest();
+                    }
+                    return true;
+                }
+            }
+
+            // Registered plugin rows
+            List<LiveActivityManager.PluginContainerInfo> plugins = LiveActivityManager.getRegisteredPlugins();
+            int rowH = 40;
+            int spacing = 6;
             for (int i = this.pluginScrollOffset; i < plugins.size(); i++) {
                 int relIdx = i - this.pluginScrollOffset;
-                int pY = listTop + relIdx * (rowH + spacing);
-                if (pY + rowH > listBottom) break;
+                int pY = l.listTop() + relIdx * (rowH + spacing);
+                if (pY + rowH > l.listBottom()) break;
 
-                int toggleW = 84;
-                int toggleH = 20;
-                int toggleX = barX + barW - toggleW - 8;
-                int toggleY = pY + (rowH - toggleH) / 2;
-
-                if (mouseX >= toggleX && mouseX <= toggleX + toggleW && mouseY >= toggleY && mouseY <= toggleY + toggleH) {
+                if (TouchBarUi.hit(mouseX, mouseY, l.contentX(), pY, l.gridW(), rowH)) {
                     LiveActivityManager.PluginContainerInfo info = plugins.get(i);
                     String pluginId = info.getPlugin().getPluginId();
-                    ModConfig cfg = ModConfig.get();
                     boolean newState = !cfg.isPluginEnabled(pluginId);
                     cfg.setPluginEnabled(pluginId, newState);
                     if (!newState && LiveActivityManager.getCurrentActivity() != null &&
@@ -168,95 +196,99 @@ public class LiveActivitiesScreen extends Screen {
 
     @Override
     public void extractRenderState(GuiGraphicsExtractor extractor, int mouseX, int mouseY, float partialTick) {
-        this.extractMenuBackground(extractor);
+        LiveLayout l = computeLayout();
+        ModConfig cfg = ModConfig.get();
 
-        int centerX = this.width / 2;
-        extractor.centeredText(this.font, "Live Activities & Plugin System", centerX, 8, 0xFFFFD700);
+        TouchBarUi.drawPanel(extractor, l.shellX(), l.shellY(), l.shellW(), l.shellH());
 
-        int barW = 460;
-        int barH = 38;
-        int barX = centerX - barW / 2;
-        int barY = 26;
+        // Header
+        extractor.fill(l.shellX() + 1, l.shellY() + 1, l.shellX() + l.shellW() - 1, l.shellY() + l.headerH(), TouchBarUi.SIDEBAR);
+        extractor.fill(l.shellX() + 1, l.shellY() + l.headerH() - 1, l.shellX() + l.shellW() - 1, l.shellY() + l.headerH(), TouchBarUi.HAIRLINE);
+        extractor.text(this.font, "Live Activities & Plugins", l.shellX() + 12, l.shellY() + (l.headerH() - 8) / 2, TouchBarUi.TEXT);
 
+        int backW = 68;
+        int backX = l.shellX() + l.shellW() - backW - 10;
+        int backY = l.shellY() + (l.headerH() - 20) / 2;
+        TouchBarUi.drawButton(extractor, this.font, backX, backY, backW, 20, "Done",
+                TouchBarUi.hit(mouseX, mouseY, backX, backY, backW, 20), true, false);
+
+        // Preview strip
+        extractor.text(this.font, "Live Banner Preview", l.barX(), l.barY() - 12, TouchBarUi.TEXT_DIM);
+        TouchBarUi.drawBox(extractor, l.barX(), l.barY(), l.barW(), l.barH(), 0xFF0C0912, TouchBarUi.BORDER);
         TouchBarLiveActivity active = LiveActivityManager.getCurrentActivity();
         if (active != null) {
             renderLiveActivityPreview(
-                    extractor, this.font, barX, barY, barW, barH, mouseX, mouseY,
-                    active, LiveActivityManager.getCurrentActivityStartMs()
+                    extractor, this.font, l.barX() + 1, l.barY() + 1, l.barW() - 2, l.barH() - 2,
+                    mouseX, mouseY, active, LiveActivityManager.getCurrentActivityStartMs()
             );
         } else {
-            extractor.fill(barX - 2, barY - 2, barX + barW + 2, barY + barH + 2, 0xFF101010);
-            extractor.fill(barX, barY, barX + barW, barY + barH, 0xFF1C1C1C);
             extractor.centeredText(
                     this.font,
-                    "No active Live Activity — click a Test button below to preview!",
-                    centerX, barY + 15, 0xFF888888
+                    "No active banner — trigger a demo below",
+                    l.barX() + l.barW() / 2, l.barY() + (l.barH() - 8) / 2, TouchBarUi.TEXT_FAINT
             );
         }
 
+        // Enable toggle row
+        boolean toggleHover = TouchBarUi.hit(mouseX, mouseY, l.contentX(), l.toggleY(), l.contentW(), 36);
+        TouchBarUi.drawCard(extractor, l.contentX(), l.toggleY(), l.contentW(), 36, toggleHover, cfg.enableLiveActivities);
+        extractor.text(this.font, "Enable Live Activities", l.contentX() + 10, l.toggleY() + 7, TouchBarUi.TEXT);
+        extractor.text(this.font, TouchBarUi.clipText(this.font, "Surface event banners over your Touch Bar", l.contentW() - 52),
+                l.contentX() + 10, l.toggleY() + 20, TouchBarUi.TEXT_DIM);
+        TouchBarUi.drawToggleSwitch(extractor, l.contentX() + l.contentW() - 34, l.toggleY() + 12, cfg.enableLiveActivities, toggleHover);
+
+        // Test trigger buttons
+        String[] testLabels = {"Test Advancement", "Test Party Invite", "Test TPA"};
+        int btnGap = 6;
+        int btnW = (l.contentW() - btnGap * (l.testCols() - 1)) / l.testCols();
+        for (int i = 0; i < 3; i++) {
+            int col = i % l.testCols();
+            int row = i / l.testCols();
+            int bx = l.contentX() + col * (btnW + btnGap);
+            int by = l.testY() + row * 26;
+            boolean hover = TouchBarUi.hit(mouseX, mouseY, bx, by, btnW, 20);
+            TouchBarUi.drawButton(extractor, this.font, bx, by, btnW, 20, testLabels[i], hover, false, false);
+        }
+
         // Registered Plugins Section
-        extractor.text(this.font, "Installed Touch Bar Plugins (Fabric entrypoint: \"minecrafttouchbar\"):", barX, 101, 0xFF55FFFF);
+        extractor.text(this.font, "Installed Plugins", l.contentX(), l.listTop() - 13, TouchBarUi.TEXT_DIM);
 
         List<LiveActivityManager.PluginContainerInfo> plugins = LiveActivityManager.getRegisteredPlugins();
-        int listTop = 114;
-        int listBottom = this.height - 38;
-        int rowH = 38;
-        int spacing = 4;
+        int rowH = 40;
+        int spacing = 6;
 
         if (plugins.isEmpty()) {
-            extractor.centeredText(this.font, "No Touch Bar plugins discovered.", centerX, listTop + 20, 0xFF777777);
+            TouchBarUi.drawBox(extractor, l.contentX(), l.listTop(), l.gridW(), 40, TouchBarUi.SURFACE, TouchBarUi.BORDER);
+            extractor.centeredText(this.font, "No Touch Bar plugins discovered.", l.contentX() + l.gridW() / 2, l.listTop() + 16, TouchBarUi.TEXT_DIM);
         } else {
-            ModConfig cfg = ModConfig.get();
             for (int i = this.pluginScrollOffset; i < plugins.size(); i++) {
                 int relIdx = i - this.pluginScrollOffset;
-                int pY = listTop + relIdx * (rowH + spacing);
-                if (pY + rowH > listBottom) break;
+                int pY = l.listTop() + relIdx * (rowH + spacing);
+                if (pY + rowH > l.listBottom()) break;
 
                 LiveActivityManager.PluginContainerInfo info = plugins.get(i);
                 String pluginId = info.getPlugin().getPluginId();
                 boolean enabled = cfg.isPluginEnabled(pluginId);
+                boolean hovered = TouchBarUi.hit(mouseX, mouseY, l.contentX(), pY, l.gridW(), rowH);
 
-                // Card Frame
-                int borderColor = enabled ? 0xFF4CAF50 : 0xFF555555;
-                extractor.fill(barX, pY, barX + barW, pY + rowH, 0xFF202226);
-                extractor.fill(barX, pY, barX + barW, pY + 1, borderColor);
-                extractor.fill(barX, pY, barX + 1, pY + rowH, borderColor);
-                extractor.fill(barX, pY + rowH - 1, barX + barW, pY + rowH, 0xFF0E0F12);
-                extractor.fill(barX + barW - 1, pY, barX + barW, pY + rowH, 0xFF0E0F12);
+                TouchBarUi.drawCard(extractor, l.contentX(), pY, l.gridW(), rowH, hovered, enabled);
 
-                // Title + Mod badge
-                String name = info.getPlugin().getPluginName();
-                extractor.text(this.font, name, barX + 10, pY + 5, enabled ? 0xFFFFFFFF : 0xFF888888);
+                int maxNameW = Math.max(40, l.gridW() - 56);
+                String name = TouchBarUi.clipText(this.font, info.getPlugin().getPluginName(), maxNameW);
+                extractor.text(this.font, name, l.contentX() + 10, pY + 8, enabled ? TouchBarUi.TEXT : TouchBarUi.TEXT_DIM);
+
                 int nameW = this.font.width(name);
-                String badge = "[" + info.getModName() + " • " + pluginId + "]";
-                int maxBadgeW = Math.max(40, barW - nameW - 115);
-                String clippedBadge = this.font.plainSubstrByWidth(badge, maxBadgeW);
-                extractor.text(this.font, clippedBadge, barX + 16 + nameW, pY + 5, 0xFF88AABB);
+                if (nameW + 70 < maxNameW) {
+                    String badge = info.getModName() + " · " + pluginId;
+                    extractor.text(this.font, TouchBarUi.clipText(this.font, badge, maxNameW - nameW - 10),
+                            l.contentX() + 18 + nameW, pY + 8, TouchBarUi.TEXT_FAINT);
+                }
 
-                // Description
                 String desc = info.getPlugin().getPluginDescription();
-                String clippedDesc = this.font.plainSubstrByWidth(desc, barW - 112);
-                extractor.text(this.font, clippedDesc, barX + 10, pY + 20, 0xFFAAAAAA);
+                extractor.text(this.font, TouchBarUi.clipText(this.font, desc, l.gridW() - 52),
+                        l.contentX() + 10, pY + 22, TouchBarUi.TEXT_DIM);
 
-                // Toggle button
-                int toggleW = 84;
-                int toggleH = 20;
-                int toggleX = barX + barW - toggleW - 8;
-                int toggleY = pY + (rowH - toggleH) / 2;
-                boolean hoverToggle = mouseX >= toggleX && mouseX <= toggleX + toggleW && mouseY >= toggleY && mouseY <= toggleY + toggleH;
-
-                int tBg = enabled ? (hoverToggle ? 0xFF2E8B34 : 0xFF1F6B24) : (hoverToggle ? 0xFF5A2525 : 0xFF421A1A);
-                extractor.fill(toggleX, toggleY, toggleX + toggleW, toggleY + toggleH, tBg);
-                extractor.fill(toggleX, toggleY, toggleX + toggleW, toggleY + 1, 0xFFAAAAAA);
-                extractor.fill(toggleX, toggleY, toggleX + 1, toggleY + toggleH, 0xFFAAAAAA);
-                extractor.fill(toggleX, toggleY + toggleH - 1, toggleX + toggleW, toggleY + toggleH, 0xFF111111);
-                extractor.fill(toggleX + toggleW - 1, toggleY, toggleX + toggleW, toggleY + toggleH, 0xFF111111);
-                extractor.centeredText(
-                        this.font,
-                        enabled ? "Enabled: ON" : "Enabled: OFF",
-                        toggleX + toggleW / 2, toggleY + 6,
-                        enabled ? 0xFFCCFFCC : 0xFFFFBBBB
-                );
+                TouchBarUi.drawToggleSwitch(extractor, l.contentX() + l.gridW() - 34, pY + (rowH - 12) / 2, enabled, hovered);
             }
         }
 
@@ -264,7 +296,7 @@ public class LiveActivitiesScreen extends Screen {
     }
 
     /**
-     * Shared renderer for an active Live Activity inside the 460x38 on-screen Touch Bar strip.
+     * Shared renderer for an active Live Activity inside any dynamic-width Touch Bar preview strip.
      */
     public static void renderLiveActivityPreview(GuiGraphicsExtractor extractor, Font font,
                                                  int barX, int barY, int barW, int barH,
@@ -276,31 +308,23 @@ public class LiveActivitiesScreen extends Screen {
         boolean hasShine = activity.getFlashCount() > 0 && elapsed < totalShineMs;
         double phase = hasShine ? ((elapsed % (long) cycleMs) / cycleMs) : 0.0;
 
-        // 1. Frameless dark Minecraft background (zero frame/border around party invite or advancement)
         int innerBg = 0xFF000000 | (activity.getBackgroundColor() & 0x00FFFFFF);
         extractor.fill(barX, barY, barX + barW, barY + barH, innerBg);
 
         int contentLeftX = barX + 8;
 
-        // Leftmost Dismiss [✕] Button (flush edge)
         if (activity.isDismissible()) {
-            int xBtnW = 26;
+            int xBtnW = 24;
             int xBtnH = barH;
             int xBtnX = barX;
             int xBtnY = barY;
             boolean hoverX = mouseX >= xBtnX && mouseX <= xBtnX + xBtnW && mouseY >= xBtnY && mouseY <= xBtnY + xBtnH;
 
             extractor.fill(xBtnX, xBtnY, xBtnX + xBtnW, xBtnY + xBtnH, hoverX ? 0xFF8C2828 : 0xFF6B1919);
-            extractor.fill(xBtnX, xBtnY, xBtnX + xBtnW, xBtnY + 1, 0xFFFF7777);
-            extractor.fill(xBtnX, xBtnY, xBtnX + 1, xBtnY + xBtnH, 0xFFFF7777);
-            extractor.fill(xBtnX, xBtnY + xBtnH - 1, xBtnX + xBtnW, xBtnY + xBtnH, 0xFF3A0A0A);
-            extractor.fill(xBtnX + xBtnW - 1, xBtnY, xBtnX + xBtnW, xBtnY + xBtnH, 0xFF3A0A0A);
-            extractor.centeredText(font, "✕", xBtnX + xBtnW / 2, xBtnY + (xBtnH - 8) / 2, 0xFFFFFFFF);
-
+            extractor.centeredText(font, "×", xBtnX + xBtnW / 2, xBtnY + (xBtnH - 8) / 2, 0xFFFFFFFF);
             contentLeftX = xBtnX + xBtnW + 8;
         }
 
-        // 2. Icon (ItemStack OR 8x8 Player Head)
         ItemStack previewItem = activity.getPreviewItem();
         int[] face8x8 = activity.getPreviewFace8x8();
         if (previewItem != null && !previewItem.isEmpty()) {
@@ -318,7 +342,6 @@ public class LiveActivitiesScreen extends Screen {
             contentLeftX += 22;
         }
 
-        // 3. Right-aligned interactive buttons (flush right edge, zero auto-padding)
         int contentRightX = barX + barW;
         List<LiveActivityButton> buttons = activity.getButtons();
         for (int i = buttons.size() - 1; i >= 0; i--) {
@@ -330,18 +353,12 @@ public class LiveActivitiesScreen extends Screen {
             boolean hoverBtn = mouseX >= bx && mouseX <= bx + bw && mouseY >= by && mouseY <= by + bh;
 
             int baseBg = btn.getBackgroundColor() != 0 ? btn.getBackgroundColor() : 0xFF474747;
-            int fillBg = hoverBtn ? lerpArgb(baseBg, 0xFFFFFFFF, 0.18f) : baseBg;
+            int fillBg = hoverBtn ? TouchBarUi.mix(baseBg, 0xFFFFFFFF, 0.18f) : baseBg;
             extractor.fill(bx, by, bx + bw, by + bh, fillBg);
-            extractor.fill(bx, by, bx + bw, by + 1, lerpArgb(fillBg, 0xFFFFFFFF, 0.35f));
-            extractor.fill(bx, by, bx + 1, by + bh, lerpArgb(fillBg, 0xFFFFFFFF, 0.35f));
-            extractor.fill(bx, by + bh - 1, bx + bw, by + bh, 0xFF101010);
-            extractor.fill(bx + bw - 1, by, bx + bw, by + bh, 0xFF101010);
             extractor.centeredText(font, btn.getLabel(), bx + bw / 2, by + (bh - 8) / 2, 0xFFFFFFFF);
-
             contentRightX = bx;
         }
 
-        // 4. Title & Subtitle in remaining middle region
         int textMaxW = Math.max(0, contentRightX - contentLeftX - 6);
         if (textMaxW > 12) {
             String title = font.plainSubstrByWidth(activity.getTitle(), textMaxW);
@@ -351,11 +368,10 @@ public class LiveActivitiesScreen extends Screen {
                 extractor.text(font, title, contentLeftX, barY + 6, activity.getTitleColor());
                 extractor.text(font, subtitle, contentLeftX, barY + 20, activity.getSubtitleColor());
             } else {
-                extractor.text(font, title, contentLeftX, barY + 14, activity.getTitleColor());
+                extractor.text(font, title, contentLeftX, barY + (barH - 8) / 2, activity.getTitleColor());
             }
         }
 
-        // 5. Shiny specular sweep animation ABOVE the view (on top of background, icon, and text)
         if (hasShine) {
             double activeT = phase / 0.72;
             if (activeT >= 0.0 && activeT <= 1.0) {
@@ -370,7 +386,6 @@ public class LiveActivitiesScreen extends Screen {
                     extractor.fill(sweepX - slantOffset, ry, sweepX + 16 - slantOffset, ry + 1, 0x66FFFFFF);
                     extractor.fill(sweepX - 24 - slantOffset, ry, sweepX - 18 - slantOffset, ry + 1, 0x38FFFFFF);
                 }
-                // Crisp specular glint sparkles along top & bottom of beam
                 extractor.fill(sweepX + 4, barY + 4, sweepX + 6, barY + 6, 0xCCFFFFFF);
                 extractor.fill(sweepX - 10, barY + barH - 9, sweepX - 8, barY + barH - 7, 0xCCFFFFFF);
                 extractor.disableScissor();
@@ -386,7 +401,7 @@ public class LiveActivitiesScreen extends Screen {
         }
 
         if (activity.isDismissible()) {
-            int xBtnW = 26;
+            int xBtnW = 24;
             if (mouseX >= barX && mouseX <= barX + xBtnW) {
                 LiveActivityManager.onNativeDismiss();
                 return true;
@@ -407,16 +422,5 @@ public class LiveActivitiesScreen extends Screen {
         }
 
         return false;
-    }
-
-    private static int lerpArgb(int c1, int c2, float t) {
-        t = Math.max(0.0f, Math.min(1.0f, t));
-        int a1 = (c1 >>> 24) & 0xFF, r1 = (c1 >>> 16) & 0xFF, g1 = (c1 >>> 8) & 0xFF, b1 = c1 & 0xFF;
-        int a2 = (c2 >>> 24) & 0xFF, r2 = (c2 >>> 16) & 0xFF, g2 = (c2 >>> 8) & 0xFF, b2 = c2 & 0xFF;
-        int a = (int) (a1 + (a2 - a1) * t);
-        int r = (int) (r1 + (r2 - r1) * t);
-        int g = (int) (g1 + (g2 - g1) * t);
-        int b = (int) (b1 + (b2 - b1) * t);
-        return (a << 24) | (r << 16) | (g << 8) | b;
     }
 }
