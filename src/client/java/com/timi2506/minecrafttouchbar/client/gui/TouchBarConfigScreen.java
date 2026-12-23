@@ -31,7 +31,7 @@ import java.util.List;
 /**
  * Adaptive, Hotwire-styled configuration screen for MinecraftTouchBar.
  */
-public class TouchBarConfigScreen extends Screen {
+public class TouchBarConfigScreen extends TouchBarScreen {
     private enum Tab {
         WIDGETS("Widgets", false),
         MENUS("Menus", false),
@@ -337,16 +337,7 @@ public class TouchBarConfigScreen extends Screen {
     }
 
     @Override
-    public void extractBackground(GuiGraphicsExtractor extractor, int mouseX, int mouseY, float partialTick) {
-        if (this.minecraft != null && this.minecraft.level == null) {
-            this.extractPanorama(extractor, partialTick);
-        }
-        this.extractBlurredBackground(extractor);
-        extractor.fill(0, 0, this.width, this.height, TouchBarUi.BACKDROP);
-    }
-
-    @Override
-    public void extractRenderState(GuiGraphicsExtractor extractor, int mouseX, int mouseY, float partialTick) {
+    protected void renderTouchBarScreen(GuiGraphicsExtractor extractor, int mouseX, int mouseY, float partialTick) {
         this.pendingTooltip = null;
         Layout l = computeLayout();
         boolean modalOpen = this.showMacroModal || this.showMenuModal;
@@ -403,9 +394,11 @@ public class TouchBarConfigScreen extends Screen {
         } else if (this.showMenuModal) {
             renderMenuModal(extractor, mouseX, mouseY);
         }
+    }
 
-        super.extractRenderState(extractor, mouseX, mouseY, partialTick);
-
+    @Override
+    protected void renderTouchBarOverlay(GuiGraphicsExtractor extractor, int mouseX, int mouseY, float partialTick) {
+        boolean modalOpen = this.showMacroModal || this.showMenuModal;
         if (this.pendingTooltip != null && !modalOpen && this.draggingWidgetId == null) {
             extractor.setTooltipForNextFrame(this.font, Component.literal(this.pendingTooltip), mouseX, mouseY);
         }

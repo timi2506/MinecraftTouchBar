@@ -1,0 +1,221 @@
+package com.timi2506.minecrafttouchbar.client.compat;
+
+import com.mojang.blaze3d.platform.InputConstants;
+import com.mojang.blaze3d.platform.NativeImage;
+import com.mojang.blaze3d.platform.Window;
+import net.minecraft.advancements.AdvancementType;
+import net.minecraft.advancements.DisplayInfo;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.input.KeyEvent;
+import net.minecraft.network.chat.Component;
+import net.minecraft.resources.Identifier;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.ItemStackTemplate;
+
+import java.lang.reflect.Constructor;
+import java.lang.reflect.Method;
+
+/**
+ * Runtime compatibility helpers bridging API differences across Minecraft 26.2, 26.3, and 26.4/26.4.1.
+ */
+public final class McCompat {
+    private static final Method IS_KEY_DOWN_MODERN;
+    private static final Method IS_KEY_DOWN_LEGACY;
+
+    private static final Constructor<KeyEvent> KEY_EVENT_4;
+    private static final Constructor<KeyEvent> KEY_EVENT_3;
+
+    private static final Method DISPLAY_SHOW_TOAST;
+    private static final Method DISPLAY_TYPE;
+    private static final Method DISPLAY_TITLE;
+    private static final Method DISPLAY_ICON;
+
+    private static final Method GFX_MOUSE_X;
+    private static final Method GFX_MOUSE_Y;
+    private static final Method GFX_PARTIAL_TICKS;
+
+    private static final Method TEXTURE_MANAGER_GET;
+
+    static {
+        Method isKeyDownModern = null;
+        Method isKeyDownLegacy = null;
+        try {
+            isKeyDownModern = InputConstants.class.getMethod("isKeyDown", int.class);
+        } catch (Throwable ignored) {
+        }
+        try {
+            isKeyDownLegacy = InputConstants.class.getMethod("isKeyDown", Window.class, int.class);
+        } catch (Throwable ignored) {
+        }
+        IS_KEY_DOWN_MODERN = isKeyDownModern;
+        IS_KEY_DOWN_LEGACY = isKeyDownLegacy;
+
+        Constructor<KeyEvent> ke4 = null;
+        Constructor<KeyEvent> ke3 = null;
+        try {
+            ke4 = KeyEvent.class.getConstructor(int.class, int.class, int.class, boolean.class);
+        } catch (Throwable ignored) {
+        }
+        try {
+            ke3 = KeyEvent.class.getConstructor(int.class, int.class, int.class);
+        } catch (Throwable ignored) {
+        }
+        KEY_EVENT_4 = ke4;
+        KEY_EVENT_3 = ke3;
+
+        DISPLAY_SHOW_TOAST = findMethod(DisplayInfo.class, "showToast", "shouldShowToast");
+        DISPLAY_TYPE = findMethod(DisplayInfo.class, "type", "getType");
+        DISPLAY_TITLE = findMethod(DisplayInfo.class, "title", "getTitle");
+        DISPLAY_ICON = findMethod(DisplayInfo.class, "icon", "getIcon");
+
+        GFX_MOUSE_X = findMethod(GuiGraphicsExtractor.class, "mouseX");
+        GFX_MOUSE_Y = findMethod(GuiGraphicsExtractor.class, "mouseY");
+        GFX_PARTIAL_TICKS = findMethod(GuiGraphicsExtractor.class, "partialTicks");
+
+        Method texGet = null;
+        try {
+            texGet = Minecraft.getInstance().getTextureManager().getClass().getMethod("getTexture", Identifier.class);
+        } catch (Throwable ignored) {
+        }
+        TEXTURE_MANAGER_GET = texGet;
+    }
+
+    private McCompat() {
+    }
+
+    private static Method findMethod(Class<?> owner, String... names) {
+        for (String name : names) {
+            try {
+                return owner.getMethod(name);
+            } catch (Throwable ignored) {
+            }
+        }
+        return null;
+    }
+
+    public static boolean isKeyDown(Window window, int glfwKey) {
+        try {
+            if (IS_KEY_DOWN_MODERN != null) {
+                return (boolean) IS_KEY_DOWN_MODERN.invoke(null, glfwKey);
+            }
+            if (IS_KEY_DOWN_LEGACY != null) {
+                return (boolean) IS_KEY_DOWN_LEGACY.invoke(null, window, glfwKey);
+            }
+        } catch (Throwable ignored) {
+        }
+        return false;
+    }
+
+    public static boolean isKeyboardType(InputConstants.Type type) {
+        if (type == null) return false;
+        String name = type.name();
+        return "KEYSYM".equals(name) || "KEYBOARD".equals(name);
+    }
+
+    public static KeyEvent createKeyEvent(int glfwKey, int scancode, int modifiers) {
+        try {
+            if (KEY_EVENT_4 != null) {
+                return KEY_EVENT_4.newInstance(glfwKey, scancode, modifiers, false);
+            }
+            if (KEY_EVENT_3 != null) {
+                return KEY_EVENT_3.newInstance(glfwKey, scancode, modifiers);
+            }
+        } catch (Throwable t) {
+            throw new RuntimeException("Failed to construct KeyEvent", t);
+        }
+        throw new IllegalStateException("No compatible KeyEvent constructor found");
+    }
+
+    public static boolean shouldShowToast(DisplayInfo info) {
+        if (info == null || DISPLAY_SHOW_TOAST == null) return false;
+        try {
+            return (boolean) DISPLAY_SHOW_TOAST.invoke(info);
+        } catch (Throwable ignored) {
+            return false;
+        }
+    }
+
+    public static AdvancementType getAdvancementType(DisplayInfo info) {
+        if (info == null || DISPLAY_TYPE == null) return AdvancementType.TASK;
+        try {
+            AdvancementType t = (AdvancementType) DISPLAY_TYPE.invoke(info);
+            return t != null ? t : AdvancementType.TASK;
+        } catch (Throwable ignored) {
+            return AdvancementType.TASK;
+        }
+    }
+
+    public static Component getAdvancementTitle(DisplayInfo info) {
+        if (info == null || DISPLAY_TITLE == null) return Component.empty();
+        try {
+            Component c = (Component) DISPLAY_TITLE.invoke(info);
+            return c != null ? c : Component.empty();
+        } catch (Throwable ignored) {
+            return Component.empty();
+        }
+    }
+
+    public static ItemStack getAdvancementIcon(DisplayInfo info) {
+        if (info == null || DISPLAY_ICON == null) return ItemStack.EMPTY;
+        try {
+            Object raw = DISPLAY_ICON.invoke(info);
+            if (raw instanceof ItemStackTemplate template) {
+                return template.create();
+            }
+            if (raw instanceof ItemStack stack) {
+                return stack;
+            }
+        } catch (Throwable ignored) {
+        }
+        return ItemStack.EMPTY;
+    }
+
+    public static int getMouseX(GuiGraphicsExtractor extractor) {
+        if (extractor == null || GFX_MOUSE_X == null) return 0;
+        try {
+            return (int) GFX_MOUSE_X.invoke(extractor);
+        } catch (Throwable ignored) {
+            return 0;
+        }
+    }
+
+    public static int getMouseY(GuiGraphicsExtractor extractor) {
+        if (extractor == null || GFX_MOUSE_Y == null) return 0;
+        try {
+            return (int) GFX_MOUSE_Y.invoke(extractor);
+        } catch (Throwable ignored) {
+            return 0;
+        }
+    }
+
+    public static float getPartialTicks(GuiGraphicsExtractor extractor) {
+        if (extractor == null || GFX_PARTIAL_TICKS == null) return 0.0f;
+        try {
+            return (float) GFX_PARTIAL_TICKS.invoke(extractor);
+        } catch (Throwable ignored) {
+            return 0.0f;
+        }
+    }
+
+    public static NativeImage tryReadDynamicTexturePixels(Minecraft mc, Identifier texturePath) {
+        if (mc == null || texturePath == null || mc.getTextureManager() == null) {
+            return null;
+        }
+        try {
+            Method getTex = TEXTURE_MANAGER_GET != null
+                    ? TEXTURE_MANAGER_GET
+                    : mc.getTextureManager().getClass().getMethod("getTexture", Identifier.class);
+            Object tex = getTex.invoke(mc.getTextureManager(), texturePath);
+            if (tex != null) {
+                Method getPixels = tex.getClass().getMethod("getPixels");
+                Object res = getPixels.invoke(tex);
+                if (res instanceof NativeImage img) {
+                    return img;
+                }
+            }
+        } catch (Throwable ignored) {
+        }
+        return null;
+    }
+}

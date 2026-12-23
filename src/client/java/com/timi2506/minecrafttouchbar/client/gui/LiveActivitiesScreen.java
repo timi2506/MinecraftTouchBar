@@ -20,7 +20,7 @@ import java.util.List;
 /**
  * Configuration, testing, and plugin management screen for Touch Bar Live Activities.
  */
-public class LiveActivitiesScreen extends Screen {
+public class LiveActivitiesScreen extends TouchBarScreen {
     private record LiveLayout(
             int shellX, int shellY, int shellW, int shellH,
             int headerH, int contentX, int contentW,
@@ -96,14 +96,6 @@ public class LiveActivitiesScreen extends Screen {
         }
     }
 
-    @Override
-    public void extractBackground(GuiGraphicsExtractor extractor, int mouseX, int mouseY, float partialTick) {
-        if (this.minecraft != null && this.minecraft.level == null) {
-            this.extractPanorama(extractor, partialTick);
-        }
-        this.extractBlurredBackground(extractor);
-        extractor.fill(0, 0, this.width, this.height, TouchBarUi.BACKDROP);
-    }
 
     @Override
     public boolean mouseScrolled(double mouseX, double mouseY, double horizontalAmount, double verticalAmount) {
@@ -195,7 +187,7 @@ public class LiveActivitiesScreen extends Screen {
     }
 
     @Override
-    public void extractRenderState(GuiGraphicsExtractor extractor, int mouseX, int mouseY, float partialTick) {
+    protected void renderTouchBarScreen(GuiGraphicsExtractor extractor, int mouseX, int mouseY, float partialTick) {
         LiveLayout l = computeLayout();
         ModConfig cfg = ModConfig.get();
 
@@ -291,8 +283,6 @@ public class LiveActivitiesScreen extends Screen {
                 TouchBarUi.drawToggleSwitch(extractor, l.contentX() + l.gridW() - 34, pY + (rowH - 12) / 2, enabled, hovered);
             }
         }
-
-        super.extractRenderState(extractor, mouseX, mouseY, partialTick);
     }
 
     /**

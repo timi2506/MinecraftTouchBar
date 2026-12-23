@@ -18,7 +18,7 @@ import java.util.function.Consumer;
 /**
  * Adaptive, Hotwire-styled item icon picker screen.
  */
-public class ItemPickerScreen extends Screen {
+public class ItemPickerScreen extends TouchBarScreen {
     private record PickerLayout(
             int shellX, int shellY, int shellW, int shellH,
             int headerH, int contentX, int contentW,
@@ -39,6 +39,7 @@ public class ItemPickerScreen extends Screen {
 
     private int scrollOffsetRows = 0;
     private boolean isDraggingScrollbar = false;
+    private ItemStack hoveredStack = null;
 
     public ItemPickerScreen(Screen parent, String currentSelectedId, Consumer<String> onSelect) {
         super(Component.literal("Choose Item Icon"));
@@ -123,16 +124,8 @@ public class ItemPickerScreen extends Screen {
     }
 
     @Override
-    public void extractBackground(GuiGraphicsExtractor extractor, int mouseX, int mouseY, float partialTick) {
-        if (this.minecraft != null && this.minecraft.level == null) {
-            this.extractPanorama(extractor, partialTick);
-        }
-        this.extractBlurredBackground(extractor);
-        extractor.fill(0, 0, this.width, this.height, TouchBarUi.BACKDROP);
-    }
-
-    @Override
-    public void extractRenderState(GuiGraphicsExtractor extractor, int mouseX, int mouseY, float partialTick) {
+    protected void renderTouchBarScreen(GuiGraphicsExtractor extractor, int mouseX, int mouseY, float partialTick) {
+        this.hoveredStack = null;
         PickerLayout l = computeLayout();
         TouchBarUi.drawPanel(extractor, l.shellX(), l.shellY(), l.shellW(), l.shellH());
 
@@ -169,7 +162,6 @@ public class ItemPickerScreen extends Screen {
         TouchBarUi.drawBox(extractor, l.gridX() - 2, l.gridY() - 2, l.gridW() + 4, l.gridH() + 4,
                 0xFF0E0A16, TouchBarUi.BORDER);
 
-        ItemStack hoveredStack = null;
         int startIdx = this.scrollOffsetRows * l.cols();
         int itemOffset = (l.slotSize() - 16) / 2;
 
@@ -195,7 +187,7 @@ public class ItemPickerScreen extends Screen {
                     extractor.item(stack, sx + itemOffset, sy + itemOffset);
 
                     if (hovered) {
-                        hoveredStack = stack;
+                        this.hoveredStack = stack;
                     }
                 } else {
                     TouchBarUi.drawBox(extractor, sx, sy, l.slotSize(), l.slotSize(), 0xFF110C1A, TouchBarUi.HAIRLINE);
@@ -213,11 +205,12 @@ public class ItemPickerScreen extends Screen {
         // Footer count
         String countStr = this.filteredItems.size() + (this.filteredItems.size() == 1 ? " item" : " items");
         extractor.text(this.font, countStr, l.contentX(), l.shellY() + l.shellH() - 13, TouchBarUi.TEXT_FAINT);
+    }
 
-        super.extractRenderState(extractor, mouseX, mouseY, partialTick);
-
-        if (hoveredStack != null) {
-            extractor.setTooltipForNextFrame(this.font, hoveredStack, mouseX, mouseY);
+    @Override
+    protected void renderTouchBarOverlay(GuiGraphicsExtractor extractor, int mouseX, int mouseY, float partialTick) {
+        if (this.hoveredStack != null) {
+            extractor.setTooltipForNextFrame(this.font, this.hoveredStack, mouseX, mouseY);
         }
     }
 

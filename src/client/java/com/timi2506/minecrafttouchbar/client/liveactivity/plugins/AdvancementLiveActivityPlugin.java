@@ -4,6 +4,7 @@ import com.timi2506.minecrafttouchbar.api.LiveActivityPriority;
 import com.timi2506.minecrafttouchbar.api.MinecraftTouchBarPlugin;
 import com.timi2506.minecrafttouchbar.api.TouchBarAPI;
 import com.timi2506.minecrafttouchbar.api.TouchBarLiveActivity;
+import com.timi2506.minecrafttouchbar.client.compat.McCompat;
 import net.minecraft.advancements.AdvancementHolder;
 import net.minecraft.advancements.AdvancementType;
 import net.minecraft.advancements.DisplayInfo;
@@ -41,16 +42,16 @@ public class AdvancementLiveActivityPlugin implements MinecraftTouchBarPlugin {
     public static void onAdvancementUnlocked(AdvancementHolder holder) {
         if (holder == null || holder.value() == null) return;
         DisplayInfo display = holder.value().display().orElse(null);
-        if (display == null || !display.shouldShowToast()) {
+        if (display == null || !McCompat.shouldShowToast(display)) {
             return;
         }
 
-        AdvancementType type = display.getType();
+        AdvancementType type = McCompat.getAdvancementType(display);
         String header = type.getDisplayName().getString();
         int titleColor = (type == AdvancementType.CHALLENGE) ? 0xFFFF88FF : 0xFFFFFF00;
 
-        String advTitle = display.getTitle() != null ? display.getTitle().getString() : "";
-        ItemStack iconStack = display.getIcon().create();
+        String advTitle = McCompat.getAdvancementTitle(display).getString();
+        ItemStack iconStack = McCompat.getAdvancementIcon(display);
 
         TouchBarLiveActivity activity = TouchBarLiveActivity.builder("advancement:" + holder.id())
                 .pluginId(PLUGIN_ID)

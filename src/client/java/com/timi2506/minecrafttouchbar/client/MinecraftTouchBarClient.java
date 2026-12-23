@@ -1,6 +1,5 @@
 package com.timi2506.minecrafttouchbar.client;
 
-import com.mojang.blaze3d.platform.InputConstants;
 import com.timi2506.minecrafttouchbar.MinecraftTouchBar;
 import com.timi2506.minecrafttouchbar.client.config.ModConfig;
 import com.timi2506.minecrafttouchbar.client.touchbar.TouchBarManager;
@@ -23,7 +22,6 @@ public class MinecraftTouchBarClient implements ClientModInitializer {
         // Register configuration key mapping (Default: K)
         configKey = KeyMappingHelper.registerKeyMapping(new KeyMapping(
                 "key.minecrafttouchbar.config",
-                InputConstants.Type.KEYSYM,
                 GLFW.GLFW_KEY_K,
                 KeyMapping.Category.MISC
         ));

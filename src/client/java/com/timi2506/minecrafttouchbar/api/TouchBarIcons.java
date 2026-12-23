@@ -1,12 +1,11 @@
 package com.timi2506.minecrafttouchbar.api;
 
 import com.mojang.blaze3d.platform.NativeImage;
+import com.timi2506.minecrafttouchbar.client.compat.McCompat;
 import com.timi2506.minecrafttouchbar.client.liveactivity.PngEncoder;
 import com.timi2506.minecrafttouchbar.client.touchbar.ItemTextureResolver;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.PlayerInfo;
-import net.minecraft.client.renderer.texture.AbstractTexture;
-import net.minecraft.client.renderer.texture.DynamicTexture;
 import net.minecraft.client.resources.DefaultPlayerSkin;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.packs.resources.Resource;
@@ -114,14 +113,9 @@ public final class TouchBarIcons {
 
     private static int[] readFaceFromTextureOrResource(Minecraft mc, Identifier texturePath) {
         try {
-            if (mc.getTextureManager() != null) {
-                AbstractTexture tex = mc.getTextureManager().getTexture(texturePath);
-                if (tex instanceof DynamicTexture dynTex) {
-                    NativeImage pixels = dynTex.getPixels();
-                    if (pixels != null) {
-                        return extractFaceFromNativeImage(pixels);
-                    }
-                }
+            NativeImage pixels = McCompat.tryReadDynamicTexturePixels(mc, texturePath);
+            if (pixels != null) {
+                return extractFaceFromNativeImage(pixels);
             }
 
             if (mc.getResourceManager() != null) {

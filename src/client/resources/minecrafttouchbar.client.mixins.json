@@ -2,9 +2,11 @@
 	"required": true,
 	"package": "com.timi2506.minecrafttouchbar.client.mixin",
 	"compatibilityLevel": "JAVA_25",
+	"plugin": "com.timi2506.minecrafttouchbar.client.mixin.TouchBarMixinPlugin",
 	"client": [
 		"AdvancementToastMixin",
-		"InputConstantsMixin",
+		"InputConstantsLegacyMixin",
+		"InputConstantsModernMixin",
 		"KeyboardHandlerAccessor"
 	],
 	"injectors": {

@@ -2,6 +2,7 @@ package com.timi2506.minecrafttouchbar.client.touchbar;
 
 import com.mojang.blaze3d.platform.InputConstants;
 import com.mojang.blaze3d.platform.Window;
+import com.timi2506.minecrafttouchbar.client.compat.McCompat;
 import com.timi2506.minecrafttouchbar.client.mixin.KeyboardHandlerAccessor;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
@@ -147,7 +148,7 @@ public final class VirtualKeyManager {
         int scancode = GLFW.glfwGetKeyScancode(glfwKey);
         int mods = computeModifiers(window);
         ((KeyboardHandlerAccessor) mc.keyboardHandler).minecrafttouchbar$invokeKeyPress(
-                window.handle(), GLFW.GLFW_PRESS, new KeyEvent(glfwKey, scancode, mods)
+                window.handle(), GLFW.GLFW_PRESS, McCompat.createKeyEvent(glfwKey, scancode, mods)
         );
     }
 
@@ -164,7 +165,7 @@ public final class VirtualKeyManager {
         int scancode = GLFW.glfwGetKeyScancode(glfwKey);
         int mods = computeModifiers(window);
         ((KeyboardHandlerAccessor) mc.keyboardHandler).minecrafttouchbar$invokeKeyPress(
-                window.handle(), GLFW.GLFW_RELEASE, new KeyEvent(glfwKey, scancode, mods)
+                window.handle(), GLFW.GLFW_RELEASE, McCompat.createKeyEvent(glfwKey, scancode, mods)
         );
     }
 
@@ -236,14 +237,14 @@ public final class VirtualKeyManager {
         int scancode = GLFW.glfwGetKeyScancode(keyCode);
         int mods = computeModifiers(mc.getWindow());
         ((KeyboardHandlerAccessor) mc.keyboardHandler).minecrafttouchbar$invokeHandleDebugKeys(
-                new KeyEvent(keyCode, scancode, mods)
+                McCompat.createKeyEvent(keyCode, scancode, mods)
         );
     }
 
     private static int resolveKeyCode(KeyMapping mapping, int fallbackGlfwKey) {
         if (mapping != null && !mapping.isUnbound()) {
             InputConstants.Key key = InputConstants.getKey(mapping.saveString());
-            if (key.getType() == InputConstants.Type.KEYSYM && key.getValue() > 0) {
+            if (McCompat.isKeyboardType(key.getType()) && key.getValue() > 0) {
                 return key.getValue();
             }
         }
@@ -252,16 +253,16 @@ public final class VirtualKeyManager {
 
     private static int computeModifiers(Window window) {
         int mods = 0;
-        if (InputConstants.isKeyDown(window, GLFW.GLFW_KEY_LEFT_SHIFT) || InputConstants.isKeyDown(window, GLFW.GLFW_KEY_RIGHT_SHIFT)) {
+        if (McCompat.isKeyDown(window, GLFW.GLFW_KEY_LEFT_SHIFT) || McCompat.isKeyDown(window, GLFW.GLFW_KEY_RIGHT_SHIFT)) {
             mods |= GLFW.GLFW_MOD_SHIFT;
         }
-        if (InputConstants.isKeyDown(window, GLFW.GLFW_KEY_LEFT_CONTROL) || InputConstants.isKeyDown(window, GLFW.GLFW_KEY_RIGHT_CONTROL)) {
+        if (McCompat.isKeyDown(window, GLFW.GLFW_KEY_LEFT_CONTROL) || McCompat.isKeyDown(window, GLFW.GLFW_KEY_RIGHT_CONTROL)) {
             mods |= GLFW.GLFW_MOD_CONTROL;
         }
-        if (InputConstants.isKeyDown(window, GLFW.GLFW_KEY_LEFT_ALT) || InputConstants.isKeyDown(window, GLFW.GLFW_KEY_RIGHT_ALT)) {
+        if (McCompat.isKeyDown(window, GLFW.GLFW_KEY_LEFT_ALT) || McCompat.isKeyDown(window, GLFW.GLFW_KEY_RIGHT_ALT)) {
             mods |= GLFW.GLFW_MOD_ALT;
         }
-        if (InputConstants.isKeyDown(window, GLFW.GLFW_KEY_LEFT_SUPER) || InputConstants.isKeyDown(window, GLFW.GLFW_KEY_RIGHT_SUPER)) {
+        if (McCompat.isKeyDown(window, GLFW.GLFW_KEY_LEFT_SUPER) || McCompat.isKeyDown(window, GLFW.GLFW_KEY_RIGHT_SUPER)) {
             mods |= GLFW.GLFW_MOD_SUPER;
         }
         return mods;
