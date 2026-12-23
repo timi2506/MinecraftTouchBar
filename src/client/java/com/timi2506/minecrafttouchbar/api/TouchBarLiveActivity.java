@@ -1,6 +1,7 @@
 package com.timi2506.minecrafttouchbar.api;
 
 import com.timi2506.minecrafttouchbar.client.liveactivity.PngEncoder;
+import com.timi2506.minecrafttouchbar.client.compat.McCompat;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.item.Item;
@@ -207,7 +208,7 @@ public class TouchBarLiveActivity {
                     Identifier ident = itemId.contains(":") ? Identifier.parse(itemId) : Identifier.fromNamespaceAndPath("minecraft", itemId);
                     Item item = BuiltInRegistries.ITEM.getValue(ident);
                     if (item != null && item != Items.AIR) {
-                        this.previewItem = new ItemStack(item);
+                        this.previewItem = McCompat.createItemStack(item);
                     }
                 } catch (Exception ignored) {
                 }

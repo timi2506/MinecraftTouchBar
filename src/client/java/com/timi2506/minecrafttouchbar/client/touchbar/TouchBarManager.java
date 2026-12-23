@@ -1,5 +1,6 @@
 package com.timi2506.minecrafttouchbar.client.touchbar;
 
+import com.timi2506.minecrafttouchbar.client.compat.McCompat;
 import com.timi2506.minecrafttouchbar.client.config.MacroEntry;
 import com.timi2506.minecrafttouchbar.client.config.MacroScope;
 import com.timi2506.minecrafttouchbar.client.config.MenuEntry;
@@ -207,15 +208,15 @@ public class TouchBarManager {
             }
         }
         // Fallback demo items
-        stacks[0] = new ItemStack(net.minecraft.world.item.Items.DIAMOND_SWORD);
-        stacks[1] = new ItemStack(net.minecraft.world.item.Items.DIAMOND_PICKAXE);
-        stacks[2] = new ItemStack(net.minecraft.world.item.Items.GOLDEN_APPLE, 16);
-        stacks[3] = new ItemStack(net.minecraft.world.item.Items.ENDER_PEARL, 16);
-        stacks[4] = new ItemStack(net.minecraft.world.item.Items.COOKED_BEEF, 64);
-        stacks[5] = new ItemStack(net.minecraft.world.item.Items.BOW);
-        stacks[6] = new ItemStack(net.minecraft.world.item.Items.ARROW, 64);
-        stacks[7] = new ItemStack(net.minecraft.world.item.Items.TOTEM_OF_UNDYING);
-        stacks[8] = new ItemStack(net.minecraft.world.item.Items.SHIELD);
+        stacks[0] = McCompat.createItemStack(net.minecraft.world.item.Items.DIAMOND_SWORD);
+        stacks[1] = McCompat.createItemStack(net.minecraft.world.item.Items.DIAMOND_PICKAXE);
+        stacks[2] = McCompat.createItemStack(net.minecraft.world.item.Items.GOLDEN_APPLE, 16);
+        stacks[3] = McCompat.createItemStack(net.minecraft.world.item.Items.ENDER_PEARL, 16);
+        stacks[4] = McCompat.createItemStack(net.minecraft.world.item.Items.COOKED_BEEF, 64);
+        stacks[5] = McCompat.createItemStack(net.minecraft.world.item.Items.BOW);
+        stacks[6] = McCompat.createItemStack(net.minecraft.world.item.Items.ARROW, 64);
+        stacks[7] = McCompat.createItemStack(net.minecraft.world.item.Items.TOTEM_OF_UNDYING);
+        stacks[8] = McCompat.createItemStack(net.minecraft.world.item.Items.SHIELD);
         return stacks;
     }
 

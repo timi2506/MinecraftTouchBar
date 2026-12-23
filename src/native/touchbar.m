@@ -730,6 +730,7 @@ static NSColor *lerpColor(NSColor *c1, NSColor *c2, CGFloat t) {
 @property (nonatomic, strong) MinecraftButton *dismissBtn;
 @property (nonatomic, assign) NSTimeInterval animStartTime;
 @property (nonatomic, strong) NSTimer *flashTimer;
+@property (nonatomic, strong) NSLayoutConstraint *targetWidthConstraint;
 @property (nonatomic, copy) void (^onDismissCallback)(void);
 @property (nonatomic, copy) void (^onActionCallback)(int index, NSString *btnId);
 @end
@@ -748,9 +749,12 @@ static NSColor *lerpColor(NSColor *c1, NSColor *c2, CGFloat t) {
 
         NSLayoutConstraint *hc = [self.heightAnchor constraintEqualToConstant:30];
         hc.active = YES;
-        NSLayoutConstraint *wc = [self.widthAnchor constraintEqualToConstant:1050];
-        wc.priority = NSLayoutPriorityDefaultHigh;
-        wc.active = YES;
+        NSLayoutConstraint *minWc = [self.widthAnchor constraintGreaterThanOrEqualToConstant:200.0];
+        minWc.priority = NSLayoutPriorityDefaultHigh;
+        minWc.active = YES;
+        self.targetWidthConstraint = [self.widthAnchor constraintEqualToConstant:600.0];
+        self.targetWidthConstraint.priority = NSLayoutPriorityDefaultLow;
+        self.targetWidthConstraint.active = YES;
         [self setContentHuggingPriority:NSLayoutPriorityDefaultLow forOrientation:NSLayoutConstraintOrientationHorizontal];
         [self setContentCompressionResistancePriority:NSLayoutPriorityDefaultLow forOrientation:NSLayoutConstraintOrientationHorizontal];
     }
@@ -766,7 +770,69 @@ static NSColor *lerpColor(NSColor *c1, NSColor *c2, CGFloat t) {
 }
 
 - (NSSize)intrinsicContentSize {
-    return NSMakeSize(1050, 30);
+    return NSMakeSize(NSViewNoIntrinsicMetric, 30.0);
+}
+
+- (void)syncWidthWithTouchBarContainer {
+    if (!self.targetWidthConstraint) return;
+    NSView *contentView = self.window ? self.window.contentView : nil;
+    CGFloat contentW = contentView ? contentView.bounds.size.width : 0.0;
+    CGFloat detectedW = 0.0;
+
+    NSView *ancestor = self.superview;
+    while (ancestor && ancestor != contentView) {
+        NSString *clsName = NSStringFromClass([ancestor class]);
+        CGFloat aw = ancestor.bounds.size.width;
+        if (aw >= 200.0 && aw <= 1085.0) {
+            if ([clsName containsString:@"TouchBarView"]) {
+                detectedW = aw;
+                break;
+            }
+            if (detectedW <= 0.0 && (contentW <= 0.0 || aw < contentW - 1.0)) {
+                detectedW = aw;
+            }
+        }
+        ancestor = ancestor.superview;
+    }
+
+    if (detectedW >= 200.0 && detectedW <= 1085.0 && fabs(self.targetWidthConstraint.constant - detectedW) > 1.0) {
+        self.targetWidthConstraint.constant = detectedW;
+    }
+}
+
+- (void)layoutLiveSubviews {
+    [self syncWidthWithTouchBarContainer];
+
+    CGFloat effectiveW = self.bounds.size.width;
+    if (effectiveW < 10.0) {
+        effectiveW = self.targetWidthConstraint ? self.targetWidthConstraint.constant : 600.0;
+    }
+    NSRect vis = self.visibleRect;
+    if (!NSIsEmptyRect(vis) && vis.size.width > 80.0 && NSMaxX(vis) < effectiveW) {
+        effectiveW = NSMaxX(vis);
+    }
+
+    CGFloat h = self.bounds.size.height > 1.0 ? self.bounds.size.height : 30.0;
+    CGFloat y = 0.0;
+    CGFloat minRightX = 0.0;
+
+    if (self.dismissBtn) {
+        self.dismissBtn.frame = NSMakeRect(0.0, y, 26.0, h);
+        [self.dismissBtn setNeedsDisplay:YES];
+        minRightX = 28.0;
+    }
+
+    CGFloat rightX = effectiveW;
+    for (MinecraftButton *btn in [self.actionButtons reverseObjectEnumerator]) {
+        NSSize sz = [btn intrinsicContentSize];
+        CGFloat bw = MAX(ceil(sz.width), 42.0);
+        if (rightX - bw < minRightX) {
+            bw = MAX(0.0, rightX - minRightX);
+        }
+        rightX -= bw;
+        btn.frame = NSMakeRect(rightX, y, bw, h);
+        [btn setNeedsDisplay:YES];
+    }
 }
 
 - (void)stopFlashAnimation {
@@ -814,6 +880,7 @@ static NSColor *lerpColor(NSColor *c1, NSColor *c2, CGFloat t) {
     if (self.dismissible) {
         MinecraftButton *xBtn = [[MinecraftButton alloc] initWithTitle:@"✕"];
         xBtn.heightConstraint.active = NO;
+        xBtn.autoresizingMask = NSViewNotSizable;
         xBtn.minButtonWidth = 26.0;
         xBtn.customBgColor = [NSColor colorWithCalibratedRed:0.42 green:0.11 blue:0.11 alpha:1.0];
         xBtn.onClick = ^{
@@ -829,7 +896,8 @@ static NSColor *lerpColor(NSColor *c1, NSColor *c2, CGFloat t) {
         LiveActivityButtonDef *def = buttonDefs[i];
         MinecraftButton *btn = [[MinecraftButton alloc] initWithTitle:def.label ?: @""];
         btn.heightConstraint.active = NO;
-        btn.minButtonWidth = 36.0;
+        btn.autoresizingMask = NSViewNotSizable;
+        btn.minButtonWidth = 42.0;
         btn.icon = def.icon;
         btn.customBgColor = def.bgColor;
         NSInteger idx = (NSInteger)i;
@@ -859,27 +927,40 @@ static NSColor *lerpColor(NSColor *c1, NSColor *c2, CGFloat t) {
         }];
     }
 
+    [self layoutLiveSubviews];
     [self setNeedsLayout:YES];
     [self setNeedsDisplay:YES];
 }
 
+- (void)setFrameSize:(NSSize)newSize {
+    [super setFrameSize:newSize];
+    [self layoutLiveSubviews];
+    [self setNeedsDisplay:YES];
+}
+
+- (void)viewDidMoveToSuperview {
+    [super viewDidMoveToSuperview];
+    [self layoutLiveSubviews];
+    __weak typeof(self) weakSelf = self;
+    dispatch_async(dispatch_get_main_queue(), ^{
+        [weakSelf layoutLiveSubviews];
+        [weakSelf setNeedsDisplay:YES];
+    });
+}
+
+- (void)viewDidMoveToWindow {
+    [super viewDidMoveToWindow];
+    [self layoutLiveSubviews];
+    __weak typeof(self) weakSelf = self;
+    dispatch_async(dispatch_get_main_queue(), ^{
+        [weakSelf layoutLiveSubviews];
+        [weakSelf setNeedsDisplay:YES];
+    });
+}
+
 - (void)layout {
     [super layout];
-    NSRect bounds = self.bounds;
-    CGFloat h = bounds.size.height;
-    CGFloat y = 0.0;
-
-    if (self.dismissBtn) {
-        self.dismissBtn.frame = NSMakeRect(0.0, y, 26.0, h);
-    }
-
-    CGFloat rightX = bounds.size.width;
-    for (MinecraftButton *btn in [self.actionButtons reverseObjectEnumerator]) {
-        NSSize sz = [btn intrinsicContentSize];
-        CGFloat bw = MAX(sz.width, 32.0);
-        rightX -= bw;
-        btn.frame = NSMakeRect(rightX, y, bw, h);
-    }
+    [self layoutLiveSubviews];
 }
 
 - (void)drawRect:(NSRect)dirtyRect {
@@ -895,8 +976,14 @@ static NSColor *lerpColor(NSColor *c1, NSColor *c2, CGFloat t) {
     [self.bgColor setFill];
     NSRectFill(bounds);
 
+    CGFloat effectiveW = bounds.size.width;
+    NSRect vis = self.visibleRect;
+    if (!NSIsEmptyRect(vis) && vis.size.width > 80.0 && NSMaxX(vis) < effectiveW) {
+        effectiveW = NSMaxX(vis);
+    }
+
     CGFloat contentLeftX = self.dismissBtn ? 32.0 : 8.0;
-    CGFloat contentRightX = bounds.size.width - 4.0;
+    CGFloat contentRightX = effectiveW - 4.0;
     for (MinecraftButton *btn in self.actionButtons) {
         if (!btn.isHidden) {
             contentRightX = MIN(contentRightX, btn.frame.origin.x - 6.0);
@@ -1536,7 +1623,7 @@ void touchbar_show_live_activity(const char *activityId, const char *title, cons
                                                flashCount:flashCount
                                               dismissible:(dismissible != 0)
                                                      icon:img
-                                                  buttons:s_delegate.pendingLiveButtons];
+                                                  buttons:[s_delegate.pendingLiveButtons copy]];
 
         s_touchBar.defaultItemIdentifiers = @[@"com.timi2506.touchbar.live_activity"];
         [NSApplication sharedApplication].touchBar = s_touchBar;

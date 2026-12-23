@@ -1,6 +1,7 @@
 package com.timi2506.minecrafttouchbar.client.gui;
 
 import com.timi2506.minecrafttouchbar.api.TouchBarLiveActivity;
+import com.timi2506.minecrafttouchbar.client.compat.McCompat;
 import com.timi2506.minecrafttouchbar.client.config.MacroEntry;
 import com.timi2506.minecrafttouchbar.client.config.MacroScope;
 import com.timi2506.minecrafttouchbar.client.config.MenuEntry;
@@ -23,7 +24,6 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
-import org.lwjgl.glfw.GLFW;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -323,7 +323,7 @@ public class TouchBarConfigScreen extends TouchBarScreen {
                 return true;
             }
         }
-        if (event.key() == GLFW.GLFW_KEY_ENTER || event.key() == GLFW.GLFW_KEY_KP_ENTER) {
+        if (McCompat.isEnterKey(event)) {
             if (this.showMacroModal) {
                 submitMacroModal();
                 return true;
@@ -740,7 +740,7 @@ public class TouchBarConfigScreen extends TouchBarScreen {
             TouchBarUi.drawCard(extractor, cx, cy, cardW, cardH, hovered, inBar);
 
             TouchBarUi.drawDragGrip(extractor, cx + 6, cy + (cardH - 7) / 2, hovered ? TouchBarUi.TEXT_DIM : TouchBarUi.TEXT_FAINT);
-            extractor.fakeItem(new ItemStack(icons[i]), cx + 14, cy + (cardH - 16) / 2);
+            extractor.fakeItem(McCompat.createItemStack(icons[i]), cx + 14, cy + (cardH - 16) / 2);
 
             int addSize = 18;
             int addX = cx + cardW - addSize - 8;
@@ -937,7 +937,7 @@ public class TouchBarConfigScreen extends TouchBarScreen {
             boolean hovered = TouchBarUi.hit(mouseX, mouseY, cx, cy, cardW, cardH);
             TouchBarUi.drawCard(extractor, cx, cy, cardW, cardH, hovered, inBar);
 
-            extractor.fakeItem(new ItemStack(action.previewItem()), cx + 7, cy + (cardH - 16) / 2);
+            extractor.fakeItem(McCompat.createItemStack(action.previewItem()), cx + 7, cy + (cardH - 16) / 2);
 
             int addSize = 18;
             int addX = cx + cardW - addSize - 7;
@@ -1012,7 +1012,7 @@ public class TouchBarConfigScreen extends TouchBarScreen {
             boolean hovered = TouchBarUi.hit(mouseX, mouseY, cx, cy, cardW, cardH);
             TouchBarUi.drawCard(extractor, cx, cy, cardW, cardH, hovered, inBar);
 
-            extractor.fakeItem(new ItemStack(action.previewItem()), cx + 7, cy + (cardH - 16) / 2);
+            extractor.fakeItem(McCompat.createItemStack(action.previewItem()), cx + 7, cy + (cardH - 16) / 2);
 
             int addSize = 18;
             int addX = cx + cardW - addSize - 7;
@@ -1187,7 +1187,7 @@ public class TouchBarConfigScreen extends TouchBarScreen {
         if (!iconStack.isEmpty()) {
             extractor.fakeItem(iconStack, mx + 18, iconRowY + 3);
         } else {
-            extractor.fakeItem(new ItemStack(Items.COMMAND_BLOCK), mx + 18, iconRowY + 3);
+            extractor.fakeItem(McCompat.createItemStack(Items.COMMAND_BLOCK), mx + 18, iconRowY + 3);
         }
         String iconName = this.selectedMacroIcon.isEmpty() ? "Default" : getItemShortName(this.selectedMacroIcon);
         extractor.text(this.font, TouchBarUi.clipText(this.font, "Icon: " + iconName, fieldW - 86), mx + 38, iconRowY + 7, TouchBarUi.TEXT);
@@ -1308,10 +1308,10 @@ public class TouchBarConfigScreen extends TouchBarScreen {
 
         String label = String.format("HP %.0f · %d · %d", hp, food, armor);
         if (w >= 76) {
-            extractor.fakeItem(new ItemStack(Items.GOLDEN_APPLE), x + 4, y + (h - 16) / 2);
+            extractor.fakeItem(McCompat.createItemStack(Items.GOLDEN_APPLE), x + 4, y + (h - 16) / 2);
             extractor.text(this.font, TouchBarUi.clipText(this.font, label, w - 24), x + 22, y + (h - 8) / 2, TouchBarUi.TEXT);
         } else {
-            extractor.fakeItem(new ItemStack(Items.GOLDEN_APPLE), x + (w - 16) / 2, y + (h - 16) / 2);
+            extractor.fakeItem(McCompat.createItemStack(Items.GOLDEN_APPLE), x + (w - 16) / 2, y + (h - 16) / 2);
         }
     }
 
@@ -1325,19 +1325,19 @@ public class TouchBarConfigScreen extends TouchBarScreen {
             };
         }
         if (w >= 42) {
-            extractor.fakeItem(new ItemStack(Items.SPYGLASS), x + 3, y + (h - 16) / 2);
+            extractor.fakeItem(McCompat.createItemStack(Items.SPYGLASS), x + 3, y + (h - 16) / 2);
             extractor.text(this.font, TouchBarUi.clipText(this.font, p, w - 22), x + 21, y + (h - 8) / 2, TouchBarUi.TEXT);
         } else {
-            extractor.fakeItem(new ItemStack(Items.SPYGLASS), x + (w - 16) / 2, y + (h - 16) / 2);
+            extractor.fakeItem(McCompat.createItemStack(Items.SPYGLASS), x + (w - 16) / 2, y + (h - 16) / 2);
         }
     }
 
     private void renderChatPreview(GuiGraphicsExtractor extractor, int x, int y, int w, int h) {
         if (w >= 42) {
-            extractor.fakeItem(new ItemStack(Items.WRITABLE_BOOK), x + 3, y + (h - 16) / 2);
+            extractor.fakeItem(McCompat.createItemStack(Items.WRITABLE_BOOK), x + 3, y + (h - 16) / 2);
             extractor.text(this.font, TouchBarUi.clipText(this.font, "Chat", w - 22), x + 21, y + (h - 8) / 2, TouchBarUi.TEXT);
         } else {
-            extractor.fakeItem(new ItemStack(Items.WRITABLE_BOOK), x + (w - 16) / 2, y + (h - 16) / 2);
+            extractor.fakeItem(McCompat.createItemStack(Items.WRITABLE_BOOK), x + (w - 16) / 2, y + (h - 16) / 2);
         }
     }
 
@@ -1374,9 +1374,9 @@ public class TouchBarConfigScreen extends TouchBarScreen {
         if (action == null) return;
 
         if (w < 36) {
-            extractor.fakeItem(new ItemStack(action.previewItem()), x + (w - 16) / 2, y + (h - 16) / 2);
+            extractor.fakeItem(McCompat.createItemStack(action.previewItem()), x + (w - 16) / 2, y + (h - 16) / 2);
         } else {
-            extractor.fakeItem(new ItemStack(action.previewItem()), x + 4, y + (h - 16) / 2);
+            extractor.fakeItem(McCompat.createItemStack(action.previewItem()), x + 4, y + (h - 16) / 2);
             extractor.text(this.font, TouchBarUi.clipText(this.font, action.touchBarLabel(), w - 26), x + 22, y + (h - 8) / 2, TouchBarUi.ACCENT_ROSE);
         }
     }
@@ -1449,7 +1449,7 @@ public class TouchBarConfigScreen extends TouchBarScreen {
 
     @Override
     public boolean mouseClicked(MouseButtonEvent event, boolean isDoubleClick) {
-        if (event.button() != 0) {
+        if (!McCompat.isLeftClick(event)) {
             return super.mouseClicked(event, isDoubleClick);
         }
 
@@ -2261,12 +2261,12 @@ public class TouchBarConfigScreen extends TouchBarScreen {
                 Identifier id = idStr.contains(":") ? Identifier.parse(idStr.trim()) : Identifier.fromNamespaceAndPath("minecraft", idStr.trim());
                 Item item = BuiltInRegistries.ITEM.getValue(id);
                 if (item != null && item != Items.AIR) {
-                    return new ItemStack(item);
+                    return McCompat.createItemStack(item);
                 }
             } catch (Exception ignored) {
             }
         }
-        return fallback != null ? new ItemStack(fallback) : ItemStack.EMPTY;
+        return fallback != null ? McCompat.createItemStack(fallback) : ItemStack.EMPTY;
     }
 
     private String getItemShortName(String idStr) {
@@ -2275,7 +2275,7 @@ public class TouchBarConfigScreen extends TouchBarScreen {
         }
         ItemStack stack = getItemStackFromId(idStr, null);
         if (!stack.isEmpty()) {
-            return stack.getHoverName().getString();
+            return McCompat.getItemDisplayName(stack.getItem());
         }
         return idStr.contains(":") ? idStr.substring(idStr.indexOf(':') + 1) : idStr;
     }

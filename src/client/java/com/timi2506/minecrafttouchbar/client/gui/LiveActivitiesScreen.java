@@ -2,6 +2,7 @@ package com.timi2506.minecrafttouchbar.client.gui;
 
 import com.timi2506.minecrafttouchbar.api.LiveActivityButton;
 import com.timi2506.minecrafttouchbar.api.TouchBarLiveActivity;
+import com.timi2506.minecrafttouchbar.client.compat.McCompat;
 import com.timi2506.minecrafttouchbar.client.config.ModConfig;
 import com.timi2506.minecrafttouchbar.client.liveactivity.LiveActivityManager;
 import com.timi2506.minecrafttouchbar.client.liveactivity.plugins.AdvancementLiveActivityPlugin;
@@ -112,7 +113,7 @@ public class LiveActivitiesScreen extends TouchBarScreen {
 
     @Override
     public boolean mouseClicked(MouseButtonEvent event, boolean isDoubleClick) {
-        if (event.button() == 0) {
+        if (McCompat.isLeftClick(event)) {
             double mouseX = event.x();
             double mouseY = event.y();
             LiveLayout l = computeLayout();

@@ -83,7 +83,7 @@ public class AdvancementLiveActivityPlugin implements MinecraftTouchBarPlugin {
                 .flashColor(0xFFFFF4B8)
                 .flashCount(2)
                 .dismissible(false)
-                .iconItemStack(new ItemStack(Items.DIAMOND))
+                .iconItemStack(McCompat.createItemStack(Items.DIAMOND))
                 .durationMs(3000)
                 .priority(LiveActivityPriority.HIGH)
                 .build();

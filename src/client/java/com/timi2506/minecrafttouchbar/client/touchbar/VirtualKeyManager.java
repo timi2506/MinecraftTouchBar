@@ -10,7 +10,6 @@ import net.minecraft.client.Options;
 import net.minecraft.client.input.KeyEvent;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.Items;
-import org.lwjgl.glfw.GLFW;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -42,34 +41,34 @@ public final class VirtualKeyManager {
     }
 
     private static final List<DebugAction> DEBUG_ACTIONS = List.of(
-            new DebugAction("f3", "debug:f3", "F3 Overlay", "F3", GLFW.GLFW_KEY_F3, true, Items.COMPASS),
-            new DebugAction("f3_g", "debug:f3_g", "F3+G Chunks", "F3+G", GLFW.GLFW_KEY_G, false, Items.SCAFFOLDING),
-            new DebugAction("f3_b", "debug:f3_b", "F3+B Hitbox", "F3+B", GLFW.GLFW_KEY_B, false, Items.GLASS),
-            new DebugAction("f3_h", "debug:f3_h", "F3+H Tooltips", "F3+H", GLFW.GLFW_KEY_H, false, Items.NAME_TAG),
-            new DebugAction("f3_a", "debug:f3_a", "F3+A Reload", "F3+A", GLFW.GLFW_KEY_A, false, Items.CLOCK),
-            new DebugAction("f3_d", "debug:f3_d", "F3+D ClearChat", "F3+D", GLFW.GLFW_KEY_D, false, Items.PAPER),
-            new DebugAction("f3_n", "debug:f3_n", "F3+N Spec/Cre", "F3+N", GLFW.GLFW_KEY_N, false, Items.ENDER_EYE),
-            new DebugAction("f3_t", "debug:f3_t", "F3+T Packs", "F3+T", GLFW.GLFW_KEY_T, false, Items.PAINTING),
-            new DebugAction("f3_p", "debug:f3_p", "F3+P AutoPause", "F3+P", GLFW.GLFW_KEY_P, false, Items.SHIELD),
-            new DebugAction("f3_c", "debug:f3_c", "F3+C Coords", "F3+C", GLFW.GLFW_KEY_C, false, Items.MAP),
-            new DebugAction("f3_i", "debug:f3_i", "F3+I CopyData", "F3+I", GLFW.GLFW_KEY_I, false, Items.COMMAND_BLOCK),
-            new DebugAction("f3_f4", "debug:f3_f4", "F3+F4 Mode", "F3+F4", GLFW.GLFW_KEY_F4, true, Items.NETHER_STAR),
-            new DebugAction("f3_f6", "debug:f3_f6", "F3+F6 Opts", "F3+F6", GLFW.GLFW_KEY_F6, false, Items.COMPARATOR)
+            new DebugAction("f3", "debug:f3", "F3 Overlay", "F3", McCompat.inputConstant("KEY_F3", 292), true, Items.COMPASS),
+            new DebugAction("f3_g", "debug:f3_g", "F3+G Chunks", "F3+G", McCompat.inputConstant("KEY_G", 71), false, Items.SCAFFOLDING),
+            new DebugAction("f3_b", "debug:f3_b", "F3+B Hitbox", "F3+B", McCompat.inputConstant("KEY_B", 66), false, Items.GLASS),
+            new DebugAction("f3_h", "debug:f3_h", "F3+H Tooltips", "F3+H", McCompat.inputConstant("KEY_H", 72), false, Items.NAME_TAG),
+            new DebugAction("f3_a", "debug:f3_a", "F3+A Reload", "F3+A", McCompat.inputConstant("KEY_A", 65), false, Items.CLOCK),
+            new DebugAction("f3_d", "debug:f3_d", "F3+D ClearChat", "F3+D", McCompat.inputConstant("KEY_D", 68), false, Items.PAPER),
+            new DebugAction("f3_n", "debug:f3_n", "F3+N Spec/Cre", "F3+N", McCompat.inputConstant("KEY_N", 78), false, Items.ENDER_EYE),
+            new DebugAction("f3_t", "debug:f3_t", "F3+T Packs", "F3+T", McCompat.inputConstant("KEY_T", 84), false, Items.PAINTING),
+            new DebugAction("f3_p", "debug:f3_p", "F3+P AutoPause", "F3+P", McCompat.inputConstant("KEY_P", 80), false, Items.SHIELD),
+            new DebugAction("f3_c", "debug:f3_c", "F3+C Coords", "F3+C", McCompat.inputConstant("KEY_C", 67), false, Items.MAP),
+            new DebugAction("f3_i", "debug:f3_i", "F3+I CopyData", "F3+I", McCompat.inputConstant("KEY_I", 73), false, Items.COMMAND_BLOCK),
+            new DebugAction("f3_f4", "debug:f3_f4", "F3+F4 Mode", "F3+F4", McCompat.inputConstant("KEY_F4", 293), true, Items.NETHER_STAR),
+            new DebugAction("f3_f6", "debug:f3_f6", "F3+F6 Opts", "F3+F6", McCompat.inputConstant("KEY_F6", 295), false, Items.COMPARATOR)
     );
 
     private static final List<FnKeyAction> FN_KEY_ACTIONS = List.of(
-            new FnKeyAction("f1", "fn:f1", "F1", GLFW.GLFW_KEY_F1),
-            new FnKeyAction("f2", "fn:f2", "F2", GLFW.GLFW_KEY_F2),
-            new FnKeyAction("f3", "fn:f3", "F3", GLFW.GLFW_KEY_F3),
-            new FnKeyAction("f4", "fn:f4", "F4", GLFW.GLFW_KEY_F4),
-            new FnKeyAction("f5", "fn:f5", "F5", GLFW.GLFW_KEY_F5),
-            new FnKeyAction("f6", "fn:f6", "F6", GLFW.GLFW_KEY_F6),
-            new FnKeyAction("f7", "fn:f7", "F7", GLFW.GLFW_KEY_F7),
-            new FnKeyAction("f8", "fn:f8", "F8", GLFW.GLFW_KEY_F8),
-            new FnKeyAction("f9", "fn:f9", "F9", GLFW.GLFW_KEY_F9),
-            new FnKeyAction("f10", "fn:f10", "F10", GLFW.GLFW_KEY_F10),
-            new FnKeyAction("f11", "fn:f11", "F11", GLFW.GLFW_KEY_F11),
-            new FnKeyAction("f12", "fn:f12", "F12", GLFW.GLFW_KEY_F12)
+            new FnKeyAction("f1", "fn:f1", "F1", McCompat.inputConstant("KEY_F1", 290)),
+            new FnKeyAction("f2", "fn:f2", "F2", McCompat.inputConstant("KEY_F2", 291)),
+            new FnKeyAction("f3", "fn:f3", "F3", McCompat.inputConstant("KEY_F3", 292)),
+            new FnKeyAction("f4", "fn:f4", "F4", McCompat.inputConstant("KEY_F4", 293)),
+            new FnKeyAction("f5", "fn:f5", "F5", McCompat.inputConstant("KEY_F5", 294)),
+            new FnKeyAction("f6", "fn:f6", "F6", McCompat.inputConstant("KEY_F6", 295)),
+            new FnKeyAction("f7", "fn:f7", "F7", McCompat.inputConstant("KEY_F7", 296)),
+            new FnKeyAction("f8", "fn:f8", "F8", McCompat.inputConstant("KEY_F8", 297)),
+            new FnKeyAction("f9", "fn:f9", "F9", McCompat.inputConstant("KEY_F9", 298)),
+            new FnKeyAction("f10", "fn:f10", "F10", McCompat.inputConstant("KEY_F10", 299)),
+            new FnKeyAction("f11", "fn:f11", "F11", McCompat.inputConstant("KEY_F11", 300)),
+            new FnKeyAction("f12", "fn:f12", "F12", McCompat.inputConstant("KEY_F12", 301))
     );
 
     private static final Set<Integer> HELD_KEYS = ConcurrentHashMap.newKeySet();
@@ -145,10 +144,10 @@ public final class VirtualKeyManager {
         if (mc == null || mc.getWindow() == null || mc.keyboardHandler == null) return;
 
         Window window = mc.getWindow();
-        int scancode = GLFW.glfwGetKeyScancode(glfwKey);
+        int scancode = McCompat.resolveScancode(glfwKey);
         int mods = computeModifiers(window);
         ((KeyboardHandlerAccessor) mc.keyboardHandler).minecrafttouchbar$invokeKeyPress(
-                window.handle(), GLFW.GLFW_PRESS, McCompat.createKeyEvent(glfwKey, scancode, mods)
+                window.handle(), McCompat.ACTION_PRESS, McCompat.createKeyEvent(glfwKey, scancode, mods)
         );
     }
 
@@ -162,10 +161,10 @@ public final class VirtualKeyManager {
         if (mc == null || mc.getWindow() == null || mc.keyboardHandler == null) return;
 
         Window window = mc.getWindow();
-        int scancode = GLFW.glfwGetKeyScancode(glfwKey);
+        int scancode = McCompat.resolveScancode(glfwKey);
         int mods = computeModifiers(window);
         ((KeyboardHandlerAccessor) mc.keyboardHandler).minecrafttouchbar$invokeKeyPress(
-                window.handle(), GLFW.GLFW_RELEASE, McCompat.createKeyEvent(glfwKey, scancode, mods)
+                window.handle(), McCompat.ACTION_RELEASE, McCompat.createKeyEvent(glfwKey, scancode, mods)
         );
     }
 
@@ -187,8 +186,8 @@ public final class VirtualKeyManager {
         Minecraft mc = Minecraft.getInstance();
         if (mc == null || mc.options == null) return;
 
-        int f3Key = resolveKeyCode(mc.options.keyDebugModifier, GLFW.GLFW_KEY_F3);
-        int f4Key = resolveKeyCode(mc.options.keyDebugSwitchGameMode, GLFW.GLFW_KEY_F4);
+        int f3Key = resolveKeyCode(mc.options.keyDebugModifier, McCompat.inputConstant("KEY_F3", 292));
+        int f4Key = resolveKeyCode(mc.options.keyDebugSwitchGameMode, McCompat.inputConstant("KEY_F4", 293));
 
         heldGameModeF3Key = f3Key;
         pressKey(f3Key);
@@ -203,8 +202,8 @@ public final class VirtualKeyManager {
         } else {
             Minecraft mc = Minecraft.getInstance();
             int f3Key = (mc != null && mc.options != null)
-                    ? resolveKeyCode(mc.options.keyDebugModifier, GLFW.GLFW_KEY_F3)
-                    : GLFW.GLFW_KEY_F3;
+                    ? resolveKeyCode(mc.options.keyDebugModifier, McCompat.inputConstant("KEY_F3", 292))
+                    : McCompat.inputConstant("KEY_F3", 292);
             releaseKey(f3Key);
         }
     }
@@ -215,18 +214,18 @@ public final class VirtualKeyManager {
 
         Options opts = mc.options;
         int keyCode = switch (widgetId) {
-            case "debug:f3_g" -> resolveKeyCode(opts.keyDebugShowChunkBorders, GLFW.GLFW_KEY_G);
-            case "debug:f3_b" -> resolveKeyCode(opts.keyDebugShowHitboxes, GLFW.GLFW_KEY_B);
-            case "debug:f3_h" -> resolveKeyCode(opts.keyDebugShowAdvancedTooltips, GLFW.GLFW_KEY_H);
-            case "debug:f3_a" -> resolveKeyCode(opts.keyDebugReloadChunk, GLFW.GLFW_KEY_A);
-            case "debug:f3_d" -> resolveKeyCode(opts.keyDebugClearChat, GLFW.GLFW_KEY_D);
-            case "debug:f3_n" -> resolveKeyCode(opts.keyDebugSpectate, GLFW.GLFW_KEY_N);
-            case "debug:f3_t" -> resolveKeyCode(opts.keyDebugReloadResourcePacks, GLFW.GLFW_KEY_T);
-            case "debug:f3_p" -> resolveKeyCode(opts.keyDebugFocusPause, GLFW.GLFW_KEY_P);
-            case "debug:f3_c" -> resolveKeyCode(opts.keyDebugCopyLocation, GLFW.GLFW_KEY_C);
-            case "debug:f3_i" -> resolveKeyCode(opts.keyDebugCopyRecreateCommand, GLFW.GLFW_KEY_I);
-            case "debug:f3_f4" -> resolveKeyCode(opts.keyDebugSwitchGameMode, GLFW.GLFW_KEY_F4);
-            case "debug:f3_f6" -> resolveKeyCode(opts.keyDebugDebugOptions, GLFW.GLFW_KEY_F6);
+            case "debug:f3_g" -> resolveKeyCode(opts.keyDebugShowChunkBorders, McCompat.inputConstant("KEY_G", 71));
+            case "debug:f3_b" -> resolveKeyCode(opts.keyDebugShowHitboxes, McCompat.inputConstant("KEY_B", 66));
+            case "debug:f3_h" -> resolveKeyCode(opts.keyDebugShowAdvancedTooltips, McCompat.inputConstant("KEY_H", 72));
+            case "debug:f3_a" -> resolveKeyCode(opts.keyDebugReloadChunk, McCompat.inputConstant("KEY_A", 65));
+            case "debug:f3_d" -> resolveKeyCode(opts.keyDebugClearChat, McCompat.inputConstant("KEY_D", 68));
+            case "debug:f3_n" -> resolveKeyCode(opts.keyDebugSpectate, McCompat.inputConstant("KEY_N", 78));
+            case "debug:f3_t" -> resolveKeyCode(opts.keyDebugReloadResourcePacks, McCompat.inputConstant("KEY_T", 84));
+            case "debug:f3_p" -> resolveKeyCode(opts.keyDebugFocusPause, McCompat.inputConstant("KEY_P", 80));
+            case "debug:f3_c" -> resolveKeyCode(opts.keyDebugCopyLocation, McCompat.inputConstant("KEY_C", 67));
+            case "debug:f3_i" -> resolveKeyCode(opts.keyDebugCopyRecreateCommand, McCompat.inputConstant("KEY_I", 73));
+            case "debug:f3_f4" -> resolveKeyCode(opts.keyDebugSwitchGameMode, McCompat.inputConstant("KEY_F4", 293));
+            case "debug:f3_f6" -> resolveKeyCode(opts.keyDebugDebugOptions, McCompat.inputConstant("KEY_F6", 295));
             default -> {
                 DebugAction act = getDebugActionByWidgetId(widgetId);
                 yield act != null ? act.defaultGlfwKey() : -1;
@@ -234,7 +233,7 @@ public final class VirtualKeyManager {
         };
 
         if (keyCode <= 0) return;
-        int scancode = GLFW.glfwGetKeyScancode(keyCode);
+        int scancode = McCompat.resolveScancode(keyCode);
         int mods = computeModifiers(mc.getWindow());
         ((KeyboardHandlerAccessor) mc.keyboardHandler).minecrafttouchbar$invokeHandleDebugKeys(
                 McCompat.createKeyEvent(keyCode, scancode, mods)
@@ -253,17 +252,17 @@ public final class VirtualKeyManager {
 
     private static int computeModifiers(Window window) {
         int mods = 0;
-        if (McCompat.isKeyDown(window, GLFW.GLFW_KEY_LEFT_SHIFT) || McCompat.isKeyDown(window, GLFW.GLFW_KEY_RIGHT_SHIFT)) {
-            mods |= GLFW.GLFW_MOD_SHIFT;
+        if (McCompat.isKeyDown(window, McCompat.KEY_LSHIFT) || McCompat.isKeyDown(window, McCompat.KEY_RSHIFT)) {
+            mods |= McCompat.MOD_SHIFT;
         }
-        if (McCompat.isKeyDown(window, GLFW.GLFW_KEY_LEFT_CONTROL) || McCompat.isKeyDown(window, GLFW.GLFW_KEY_RIGHT_CONTROL)) {
-            mods |= GLFW.GLFW_MOD_CONTROL;
+        if (McCompat.isKeyDown(window, McCompat.KEY_LCONTROL) || McCompat.isKeyDown(window, McCompat.KEY_RCONTROL)) {
+            mods |= McCompat.MOD_CONTROL;
         }
-        if (McCompat.isKeyDown(window, GLFW.GLFW_KEY_LEFT_ALT) || McCompat.isKeyDown(window, GLFW.GLFW_KEY_RIGHT_ALT)) {
-            mods |= GLFW.GLFW_MOD_ALT;
+        if (McCompat.isKeyDown(window, McCompat.KEY_LALT) || McCompat.isKeyDown(window, McCompat.KEY_RALT)) {
+            mods |= McCompat.MOD_ALT;
         }
-        if (McCompat.isKeyDown(window, GLFW.GLFW_KEY_LEFT_SUPER) || McCompat.isKeyDown(window, GLFW.GLFW_KEY_RIGHT_SUPER)) {
-            mods |= GLFW.GLFW_MOD_SUPER;
+        if (McCompat.isKeyDown(window, McCompat.KEY_LSUPER) || McCompat.isKeyDown(window, McCompat.KEY_RSUPER)) {
+            mods |= McCompat.MOD_SUPER;
         }
         return mods;
     }

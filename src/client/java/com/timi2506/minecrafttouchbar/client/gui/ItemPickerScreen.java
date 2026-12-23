@@ -1,5 +1,6 @@
 package com.timi2506.minecrafttouchbar.client.gui;
 
+import com.timi2506.minecrafttouchbar.client.compat.McCompat;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.screens.Screen;
@@ -40,6 +41,7 @@ public class ItemPickerScreen extends TouchBarScreen {
     private int scrollOffsetRows = 0;
     private boolean isDraggingScrollbar = false;
     private ItemStack hoveredStack = null;
+    private Item hoveredItem = null;
 
     public ItemPickerScreen(Screen parent, String currentSelectedId, Consumer<String> onSelect) {
         super(Component.literal("Choose Item Icon"));
@@ -114,7 +116,7 @@ public class ItemPickerScreen extends TouchBarScreen {
             for (Item item : this.allItems) {
                 Identifier id = BuiltInRegistries.ITEM.getKey(item);
                 String path = id.getPath().toLowerCase(Locale.ROOT);
-                String name = item.getName(new ItemStack(item)).getString().toLowerCase(Locale.ROOT);
+                String name = McCompat.getItemDisplayName(item).toLowerCase(Locale.ROOT);
                 if (path.contains(q) || name.contains(q)) {
                     this.filteredItems.add(item);
                 }
@@ -126,6 +128,7 @@ public class ItemPickerScreen extends TouchBarScreen {
     @Override
     protected void renderTouchBarScreen(GuiGraphicsExtractor extractor, int mouseX, int mouseY, float partialTick) {
         this.hoveredStack = null;
+        this.hoveredItem = null;
         PickerLayout l = computeLayout();
         TouchBarUi.drawPanel(extractor, l.shellX(), l.shellY(), l.shellW(), l.shellH());
 
@@ -175,7 +178,7 @@ public class ItemPickerScreen extends TouchBarScreen {
 
                 if (itemIdx < this.filteredItems.size()) {
                     Item item = this.filteredItems.get(itemIdx);
-                    ItemStack stack = new ItemStack(item);
+                    ItemStack stack = McCompat.createItemStack(item);
                     Identifier id = BuiltInRegistries.ITEM.getKey(item);
                     boolean selected = id.toString().equalsIgnoreCase(this.currentSelectedId);
 
@@ -188,6 +191,7 @@ public class ItemPickerScreen extends TouchBarScreen {
 
                     if (hovered) {
                         this.hoveredStack = stack;
+                        this.hoveredItem = item;
                     }
                 } else {
                     TouchBarUi.drawBox(extractor, sx, sy, l.slotSize(), l.slotSize(), 0xFF110C1A, TouchBarUi.HAIRLINE);
@@ -209,8 +213,12 @@ public class ItemPickerScreen extends TouchBarScreen {
 
     @Override
     protected void renderTouchBarOverlay(GuiGraphicsExtractor extractor, int mouseX, int mouseY, float partialTick) {
-        if (this.hoveredStack != null) {
-            extractor.setTooltipForNextFrame(this.font, this.hoveredStack, mouseX, mouseY);
+        if (this.hoveredItem != null) {
+            if (this.hoveredStack != null && McCompat.areItemComponentsBound(this.hoveredItem)) {
+                extractor.setTooltipForNextFrame(this.font, this.hoveredStack, mouseX, mouseY);
+            } else {
+                extractor.setTooltipForNextFrame(this.font, Component.literal(McCompat.getItemDisplayName(this.hoveredItem)), mouseX, mouseY);
+            }
         }
     }
 
@@ -228,7 +236,7 @@ public class ItemPickerScreen extends TouchBarScreen {
 
     @Override
     public boolean mouseClicked(MouseButtonEvent event, boolean isDoubleClick) {
-        if (event.button() != 0) {
+        if (!McCompat.isLeftClick(event)) {
             return super.mouseClicked(event, isDoubleClick);
         }
 

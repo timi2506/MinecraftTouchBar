@@ -1,13 +1,13 @@
 package com.timi2506.minecrafttouchbar.client;
 
 import com.timi2506.minecrafttouchbar.MinecraftTouchBar;
+import com.timi2506.minecrafttouchbar.client.compat.McCompat;
 import com.timi2506.minecrafttouchbar.client.config.ModConfig;
 import com.timi2506.minecrafttouchbar.client.touchbar.TouchBarManager;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper;
 import net.minecraft.client.KeyMapping;
-import org.lwjgl.glfw.GLFW;
 
 public class MinecraftTouchBarClient implements ClientModInitializer {
     private static KeyMapping configKey;
@@ -22,7 +22,7 @@ public class MinecraftTouchBarClient implements ClientModInitializer {
         // Register configuration key mapping (Default: K)
         configKey = KeyMappingHelper.registerKeyMapping(new KeyMapping(
                 "key.minecrafttouchbar.config",
-                GLFW.GLFW_KEY_K,
+                McCompat.KEY_K,
                 KeyMapping.Category.MISC
         ));
 

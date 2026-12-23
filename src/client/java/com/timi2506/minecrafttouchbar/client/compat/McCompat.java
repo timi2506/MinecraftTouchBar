@@ -8,12 +8,21 @@ import net.minecraft.advancements.DisplayInfo;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.input.KeyEvent;
+import net.minecraft.client.input.MouseButtonEvent;
+import net.minecraft.core.Holder;
+import net.minecraft.core.component.DataComponentPatch;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.ItemStackTemplate;
+import net.minecraft.world.item.Items;
+import org.lwjgl.glfw.GLFW;
 
 import java.lang.reflect.Constructor;
+import java.lang.reflect.Field;
 import java.lang.reflect.Method;
 
 /**
@@ -36,6 +45,28 @@ public final class McCompat {
     private static final Method GFX_PARTIAL_TICKS;
 
     private static final Method TEXTURE_MANAGER_GET;
+    private static final Method HOLDER_ARE_COMPONENTS_BOUND;
+
+    public static final int MOUSE_BUTTON_LEFT = inputConstant("MOUSE_BUTTON_LEFT", 0);
+    public static final int ACTION_PRESS = inputConstant("PRESS", 1);
+    public static final int ACTION_RELEASE = inputConstant("RELEASE", 0);
+
+    public static final int MOD_SHIFT = inputConstant("MOD_SHIFT", 1);
+    public static final int MOD_CONTROL = inputConstant("MOD_CONTROL", 2);
+    public static final int MOD_ALT = inputConstant("MOD_ALT", 4);
+    public static final int MOD_SUPER = inputConstant("MOD_SUPER", 8);
+
+    public static final int KEY_K = inputConstant("KEY_K", 75);
+    public static final int KEY_RETURN = inputConstant("KEY_RETURN", 257);
+    public static final int KEY_NUMPADENTER = inputConstant("KEY_NUMPADENTER", 335);
+    public static final int KEY_LSHIFT = inputConstant("KEY_LSHIFT", 340);
+    public static final int KEY_RSHIFT = inputConstant("KEY_RSHIFT", 344);
+    public static final int KEY_LCONTROL = inputConstant("KEY_LCONTROL", 341);
+    public static final int KEY_RCONTROL = inputConstant("KEY_RCONTROL", 345);
+    public static final int KEY_LALT = inputConstant("KEY_LALT", 342);
+    public static final int KEY_RALT = inputConstant("KEY_RALT", 346);
+    public static final int KEY_LSUPER = inputConstant(343, "KEY_LSUPER", "KEY_LGUI");
+    public static final int KEY_RSUPER = inputConstant(347, "KEY_RSUPER", "KEY_RGUI");
 
     static {
         Method isKeyDownModern = null;
@@ -79,6 +110,7 @@ public final class McCompat {
         } catch (Throwable ignored) {
         }
         TEXTURE_MANAGER_GET = texGet;
+        HOLDER_ARE_COMPONENTS_BOUND = findMethod(Holder.Reference.class, "areComponentsBound");
     }
 
     private McCompat() {
@@ -217,5 +249,86 @@ public final class McCompat {
         } catch (Throwable ignored) {
         }
         return null;
+    }
+
+    public static boolean areItemComponentsBound(Item item) {
+        if (item == null || item == Items.AIR) return false;
+        if (HOLDER_ARE_COMPONENTS_BOUND == null) return true;
+        try {
+            return (boolean) HOLDER_ARE_COMPONENTS_BOUND.invoke(item.builtInRegistryHolder());
+        } catch (Throwable ignored) {
+            return true;
+        }
+    }
+
+    public static ItemStack createItemStack(Item item) {
+        return createItemStack(item, 1);
+    }
+
+    public static ItemStack createItemStack(Item item, int count) {
+        if (item == null || item == Items.AIR || count <= 0) {
+            return ItemStack.EMPTY;
+        }
+        if (areItemComponentsBound(item)) {
+            try {
+                return new ItemStack(item, count);
+            } catch (Throwable ignored) {
+            }
+        }
+        try {
+            Identifier id = BuiltInRegistries.ITEM.getKey(item);
+            DataComponentPatch patch = DataComponentPatch.builder()
+                    .set(DataComponents.ITEM_MODEL, id)
+                    .set(DataComponents.ITEM_NAME, Component.translatable(item.getDescriptionId()))
+                    .build();
+            return new ItemStack(Holder.direct(item), count, patch);
+        } catch (Throwable ignored) {
+            return ItemStack.EMPTY;
+        }
+    }
+
+    public static String getItemDisplayName(Item item) {
+        if (item == null || item == Items.AIR) {
+            return "None";
+        }
+        return Component.translatable(item.getDescriptionId()).getString();
+    }
+
+    public static int inputConstant(String fieldName, int fallback) {
+        return inputConstant(fallback, fieldName);
+    }
+
+    public static int inputConstant(int fallback, String... fieldNames) {
+        for (String name : fieldNames) {
+            try {
+                Field f = InputConstants.class.getField(name);
+                return f.getInt(null);
+            } catch (Throwable ignored) {
+            }
+        }
+        return fallback;
+    }
+
+    public static boolean isSdlInput() {
+        return MOUSE_BUTTON_LEFT == 1;
+    }
+
+    public static boolean isLeftClick(MouseButtonEvent event) {
+        return event != null && event.button() == MOUSE_BUTTON_LEFT;
+    }
+
+    public static boolean isEnterKey(KeyEvent event) {
+        return event != null && (event.key() == KEY_RETURN || event.key() == KEY_NUMPADENTER);
+    }
+
+    public static int resolveScancode(int keyCode) {
+        if (isSdlInput() || keyCode <= 0) {
+            return 0;
+        }
+        try {
+            return GLFW.glfwGetKeyScancode(keyCode);
+        } catch (Throwable ignored) {
+            return 0;
+        }
     }
 }
