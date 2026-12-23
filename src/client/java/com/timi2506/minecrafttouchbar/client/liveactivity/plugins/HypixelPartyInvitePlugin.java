@@ -2,6 +2,7 @@ package com.timi2506.minecrafttouchbar.client.liveactivity.plugins;
 
 import com.timi2506.minecrafttouchbar.api.LiveActivityButton;
 import com.timi2506.minecrafttouchbar.api.LiveActivityPriority;
+import com.timi2506.minecrafttouchbar.api.LiveActivityProgressStyle;
 import com.timi2506.minecrafttouchbar.api.MinecraftTouchBarPlugin;
 import com.timi2506.minecrafttouchbar.api.TouchBarAPI;
 import com.timi2506.minecrafttouchbar.api.TouchBarLiveActivity;
@@ -119,6 +120,10 @@ public class HypixelPartyInvitePlugin implements MinecraftTouchBarPlugin {
                 .flashColor(0xFF555555)
                 .flashCount(0)
                 .dismissible(true)
+                .minimizable(true)
+                .autoCountdownProgress(true)
+                .progressStyle(LiveActivityProgressStyle.RING)
+                .progressColor(0xFFFFAA00)
                 .iconPlayerHead(inviter)
                 .addButton(LiveActivityButton.builder("accept", "✔ Accept")
                         .backgroundColor(0xFF1E6B24)
@@ -153,6 +158,10 @@ public class HypixelPartyInvitePlugin implements MinecraftTouchBarPlugin {
                 .flashColor(0xFF555555)
                 .flashCount(0)
                 .dismissible(true)
+                .minimizable(true)
+                .autoCountdownProgress(true)
+                .progressStyle(LiveActivityProgressStyle.RING)
+                .progressColor(0xFFFFAA00)
                 .iconPlayerHead(playerName)
                 .addButton(LiveActivityButton.builder("accept", "✔ Accept")
                         .backgroundColor(0xFF1E6B24)

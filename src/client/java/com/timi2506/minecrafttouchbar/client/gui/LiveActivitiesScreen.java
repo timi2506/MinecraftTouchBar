@@ -1,6 +1,9 @@
 package com.timi2506.minecrafttouchbar.client.gui;
 
 import com.timi2506.minecrafttouchbar.api.LiveActivityButton;
+import com.timi2506.minecrafttouchbar.api.LiveActivityPriority;
+import com.timi2506.minecrafttouchbar.api.LiveActivityProgressStyle;
+import com.timi2506.minecrafttouchbar.api.TouchBarAPI;
 import com.timi2506.minecrafttouchbar.api.TouchBarLiveActivity;
 import com.timi2506.minecrafttouchbar.client.compat.McCompat;
 import com.timi2506.minecrafttouchbar.client.config.ModConfig;
@@ -15,6 +18,7 @@ import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 
 import java.util.List;
 
@@ -60,8 +64,9 @@ public class LiveActivitiesScreen extends TouchBarScreen {
         int toggleY = barY + barH + 10;
         int testY = toggleY + 42;
         int testCols = contentW < 360 ? 2 : 3;
-        int testRows = (int) Math.ceil(3.0 / testCols);
-        int listTop = testY + testRows * 26 + 16;
+        boolean debugEnabled = ModConfig.get().enableDebug;
+        int testRows = debugEnabled ? (int) Math.ceil(3.0 / testCols) : 0;
+        int listTop = debugEnabled ? (testY + testRows * 26 + 16) : (toggleY + 36 + 18);
         int listBottom = shellY + shellH - 10;
         int gridW = Math.max(100, contentW - 8);
 
@@ -144,21 +149,23 @@ public class LiveActivitiesScreen extends TouchBarScreen {
                 return true;
             }
 
-            // Test trigger buttons
-            int btnGap = 6;
-            int btnW = (l.contentW() - btnGap * (l.testCols() - 1)) / l.testCols();
-            for (int i = 0; i < 3; i++) {
-                int col = i % l.testCols();
-                int row = i / l.testCols();
-                int bx = l.contentX() + col * (btnW + btnGap);
-                int by = l.testY() + row * 26;
-                if (TouchBarUi.hit(mouseX, mouseY, bx, by, btnW, 20)) {
-                    switch (i) {
-                        case 0 -> AdvancementLiveActivityPlugin.triggerDemoAdvancement();
-                        case 1 -> HypixelPartyInvitePlugin.triggerDemoPartyInvite();
-                        case 2 -> TpaRequestPlugin.triggerDemoTpaRequest();
+            // Test trigger buttons (only when Enable Debug is on)
+            if (cfg.enableDebug) {
+                int btnGap = 6;
+                int btnW = (l.contentW() - btnGap * (l.testCols() - 1)) / l.testCols();
+                for (int i = 0; i < 3; i++) {
+                    int col = i % l.testCols();
+                    int row = i / l.testCols();
+                    int bx = l.contentX() + col * (btnW + btnGap);
+                    int by = l.testY() + row * 26;
+                    if (TouchBarUi.hit(mouseX, mouseY, bx, by, btnW, 20)) {
+                        switch (i) {
+                            case 0 -> AdvancementLiveActivityPlugin.triggerDemoAdvancement();
+                            case 1 -> HypixelPartyInvitePlugin.triggerDemoPartyInvite();
+                            case 2 -> TpaRequestPlugin.triggerDemoTpaRequest();
+                        }
+                        return true;
                     }
-                    return true;
                 }
             }
 
@@ -230,17 +237,19 @@ public class LiveActivitiesScreen extends TouchBarScreen {
                 l.contentX() + 10, l.toggleY() + 20, TouchBarUi.TEXT_DIM);
         TouchBarUi.drawToggleSwitch(extractor, l.contentX() + l.contentW() - 34, l.toggleY() + 12, cfg.enableLiveActivities, toggleHover);
 
-        // Test trigger buttons
-        String[] testLabels = {"Test Advancement", "Test Party Invite", "Test TPA"};
-        int btnGap = 6;
-        int btnW = (l.contentW() - btnGap * (l.testCols() - 1)) / l.testCols();
-        for (int i = 0; i < 3; i++) {
-            int col = i % l.testCols();
-            int row = i / l.testCols();
-            int bx = l.contentX() + col * (btnW + btnGap);
-            int by = l.testY() + row * 26;
-            boolean hover = TouchBarUi.hit(mouseX, mouseY, bx, by, btnW, 20);
-            TouchBarUi.drawButton(extractor, this.font, bx, by, btnW, 20, testLabels[i], hover, false, false);
+        // Test trigger buttons (only when Enable Debug is on)
+        if (cfg.enableDebug) {
+            String[] testLabels = {"Test Advancement", "Test Party Invite", "Test TPA"};
+            int btnGap = 6;
+            int btnW = (l.contentW() - btnGap * (l.testCols() - 1)) / l.testCols();
+            for (int i = 0; i < 3; i++) {
+                int col = i % l.testCols();
+                int row = i / l.testCols();
+                int bx = l.contentX() + col * (btnW + btnGap);
+                int by = l.testY() + row * 26;
+                boolean hover = TouchBarUi.hit(mouseX, mouseY, bx, by, btnW, 20);
+                TouchBarUi.drawButton(extractor, this.font, bx, by, btnW, 20, testLabels[i], hover, false, false);
+            }
         }
 
         // Registered Plugins Section
@@ -306,14 +315,25 @@ public class LiveActivitiesScreen extends TouchBarScreen {
 
         if (activity.isDismissible()) {
             int xBtnW = 24;
-            int xBtnH = barH;
-            int xBtnX = barX;
-            int xBtnY = barY;
+            int xBtnH = barH - 4;
+            int xBtnX = barX + 3;
+            int xBtnY = barY + 2;
             boolean hoverX = mouseX >= xBtnX && mouseX <= xBtnX + xBtnW && mouseY >= xBtnY && mouseY <= xBtnY + xBtnH;
 
             extractor.fill(xBtnX, xBtnY, xBtnX + xBtnW, xBtnY + xBtnH, hoverX ? 0xFF8C2828 : 0xFF6B1919);
             extractor.centeredText(font, "×", xBtnX + xBtnW / 2, xBtnY + (xBtnH - 8) / 2, 0xFFFFFFFF);
             contentLeftX = xBtnX + xBtnW + 8;
+        }
+        if (activity.isMinimizable()) {
+            int mBtnW = 24;
+            int mBtnH = barH - 4;
+            int mBtnX = activity.isDismissible() ? (barX + 30) : (barX + 3);
+            int mBtnY = barY + 2;
+            boolean hoverM = mouseX >= mBtnX && mouseX <= mBtnX + mBtnW && mouseY >= mBtnY && mouseY <= mBtnY + mBtnH;
+
+            extractor.fill(mBtnX, mBtnY, mBtnX + mBtnW, mBtnY + mBtnH, hoverM ? 0xFF424554 : 0xFF2E303B);
+            extractor.centeredText(font, "v", mBtnX + mBtnW / 2, mBtnY + (mBtnH - 8) / 2, 0xFFFFFFFF);
+            contentLeftX = mBtnX + mBtnW + 8;
         }
 
         ItemStack previewItem = activity.getPreviewItem();
@@ -333,21 +353,21 @@ public class LiveActivitiesScreen extends TouchBarScreen {
             contentLeftX += 22;
         }
 
-        int contentRightX = barX + barW;
+        int contentRightX = barX + barW - 3;
         List<LiveActivityButton> buttons = activity.getButtons();
         for (int i = buttons.size() - 1; i >= 0; i--) {
             LiveActivityButton btn = buttons.get(i);
-            int bw = Math.max(40, font.width(btn.getLabel()) + 10);
-            int bh = barH;
+            int bw = Math.max(40, font.width(btn.getLabel()) + 12);
+            int bh = barH - 4;
             int bx = contentRightX - bw;
-            int by = barY;
+            int by = barY + 2;
             boolean hoverBtn = mouseX >= bx && mouseX <= bx + bw && mouseY >= by && mouseY <= by + bh;
 
             int baseBg = btn.getBackgroundColor() != 0 ? btn.getBackgroundColor() : 0xFF474747;
             int fillBg = hoverBtn ? TouchBarUi.mix(baseBg, 0xFFFFFFFF, 0.18f) : baseBg;
             extractor.fill(bx, by, bx + bw, by + bh, fillBg);
             extractor.centeredText(font, btn.getLabel(), bx + bw / 2, by + (bh - 8) / 2, 0xFFFFFFFF);
-            contentRightX = bx;
+            contentRightX = bx - 3;
         }
 
         int textMaxW = Math.max(0, contentRightX - contentLeftX - 6);
@@ -360,6 +380,16 @@ public class LiveActivitiesScreen extends TouchBarScreen {
                 extractor.text(font, subtitle, contentLeftX, barY + 20, activity.getSubtitleColor());
             } else {
                 extractor.text(font, title, contentLeftX, barY + (barH - 8) / 2, activity.getTitleColor());
+            }
+        }
+
+        float effProgress = LiveActivityManager.getEffectiveProgress(activity, startMs);
+        if (effProgress >= 0.0f && activity.getProgressStyle() != LiveActivityProgressStyle.NONE) {
+            int barCol = activity.getProgressColor() != 0 ? activity.getProgressColor() : activity.getTitleColor();
+            extractor.fill(barX, barY + barH - 2, barX + barW, barY + barH, 0x66000000);
+            int pw = Math.round(barW * Math.max(0.0f, Math.min(1.0f, effProgress)));
+            if (pw > 0) {
+                extractor.fill(barX, barY + barH - 2, barX + pw, barY + barH, barCol);
             }
         }
 
@@ -393,25 +423,174 @@ public class LiveActivitiesScreen extends TouchBarScreen {
 
         if (activity.isDismissible()) {
             int xBtnW = 24;
-            if (mouseX >= barX && mouseX <= barX + xBtnW) {
+            if (mouseX >= barX + 3 && mouseX <= barX + 3 + xBtnW) {
                 LiveActivityManager.onNativeDismiss();
                 return true;
             }
         }
+        if (activity.isMinimizable()) {
+            int mBtnW = 24;
+            int mBtnX = activity.isDismissible() ? (barX + 30) : (barX + 3);
+            if (mouseX >= mBtnX && mouseX <= mBtnX + mBtnW) {
+                LiveActivityManager.onNativeMinimize();
+                return true;
+            }
+        }
 
-        int contentRightX = barX + barW;
+        int contentRightX = barX + barW - 3;
         List<LiveActivityButton> buttons = activity.getButtons();
         for (int i = buttons.size() - 1; i >= 0; i--) {
             LiveActivityButton btn = buttons.get(i);
-            int bw = Math.max(40, font.width(btn.getLabel()) + 10);
+            int bw = Math.max(40, font.width(btn.getLabel()) + 12);
             int bx = contentRightX - bw;
             if (mouseX >= bx && mouseX <= bx + bw) {
                 LiveActivityManager.onNativeButtonClick(i, btn.getId());
                 return true;
             }
-            contentRightX = bx;
+            contentRightX = bx - 3;
         }
 
         return false;
+    }
+
+    public static int getMinimizedTrayWidth(Font font, List<LiveActivityManager.ActiveEntry> entries) {
+        if (entries == null || entries.isEmpty()) return 0;
+        int total = 8;
+        for (int i = 0; i < entries.size(); i++) {
+            LiveActivityManager.ActiveEntry entry = entries.get(i);
+            total += getMinimizedPillWidth(font, entry);
+            if (i > 0) total += 4;
+        }
+        return total;
+    }
+
+    private static int getMinimizedPillWidth(Font font, LiveActivityManager.ActiveEntry entry) {
+        TouchBarLiveActivity act = entry.activity;
+        int w = 10;
+        boolean hasIcon = (act.getPreviewItem() != null && !act.getPreviewItem().isEmpty())
+                || (act.getPreviewFace8x8() != null && act.getPreviewFace8x8().length >= 64);
+        if (hasIcon) w += 18;
+        String lbl = LiveActivityManager.getEffectiveCompactLabel(act, entry.startMs);
+        if (!lbl.isEmpty()) {
+            w += (hasIcon ? 4 : 0) + font.width(lbl);
+        }
+        float prog = LiveActivityManager.getEffectiveProgress(act, entry.startMs);
+        if (prog >= 0.0f && act.getProgressStyle() != LiveActivityProgressStyle.NONE) {
+            w += ((hasIcon || !lbl.isEmpty()) ? 5 : 0) + 16;
+        }
+        return Math.max(26, w);
+    }
+
+    public static void renderMinimizedTrayPreview(GuiGraphicsExtractor extractor, Font font,
+                                                  int barX, int barY, int barW, int barH,
+                                                  int mouseX, int mouseY,
+                                                  List<LiveActivityManager.ActiveEntry> entries) {
+        if (entries == null || entries.isEmpty()) return;
+        int trayW = getMinimizedTrayWidth(font, entries);
+        int divX = barX + barW - trayW;
+        extractor.fill(divX, barY + 5, divX + 1, barY + barH - 5, TouchBarUi.BORDER_HOVER);
+
+        int curX = barX + barW - 4;
+        for (int i = entries.size() - 1; i >= 0; i--) {
+            LiveActivityManager.ActiveEntry entry = entries.get(i);
+            TouchBarLiveActivity act = entry.activity;
+            int pw = getMinimizedPillWidth(font, entry);
+            int ph = barH - 8;
+            int px = curX - pw;
+            int py = barY + 4;
+            if (px < divX + 4) break;
+
+            boolean hovered = TouchBarUi.hit(mouseX, mouseY, px, py, pw, ph);
+            int accent = act.getTitleColor() != 0 ? act.getTitleColor() : TouchBarUi.ACCENT;
+            int fill = hovered ? TouchBarUi.SURFACE_ACTIVE : TouchBarUi.SURFACE;
+            TouchBarUi.drawBox(extractor, px, py, pw, ph, fill, TouchBarUi.withAlpha(accent, hovered ? 0.85f : 0.45f));
+
+            int cx = px + 5;
+            ItemStack item = act.getPreviewItem();
+            int[] face = act.getPreviewFace8x8();
+            if (item != null && !item.isEmpty()) {
+                extractor.fakeItem(item, cx, py + (ph - 16) / 2);
+                cx += 18;
+            } else if (face != null && face.length >= 64) {
+                int fy = py + (ph - 16) / 2;
+                for (int r = 0; r < 8; r++) {
+                    for (int c = 0; c < 8; c++) {
+                        extractor.fill(cx + c * 2, fy + r * 2, cx + c * 2 + 2, fy + r * 2 + 2, face[r * 8 + c]);
+                    }
+                }
+                cx += 18;
+            }
+
+            String lbl = LiveActivityManager.getEffectiveCompactLabel(act, entry.startMs);
+            if (!lbl.isEmpty()) {
+                if (cx > px + 5) cx += 4;
+                extractor.text(font, lbl, cx, py + (ph - 8) / 2, TouchBarUi.TEXT);
+                cx += font.width(lbl);
+            }
+
+            float prog = LiveActivityManager.getEffectiveProgress(act, entry.startMs);
+            if (prog >= 0.0f && act.getProgressStyle() != LiveActivityProgressStyle.NONE) {
+                if (cx > px + 5) cx += 5;
+                int pCol = act.getProgressColor() != 0 ? act.getProgressColor() : accent;
+                int gw = 16;
+                int gy = py + (ph - 5) / 2;
+                extractor.fill(cx, gy, cx + gw, gy + 5, 0xFF0A0810);
+                int fw = Math.round(gw * Math.max(0.0f, Math.min(1.0f, prog)));
+                if (fw > 0) {
+                    extractor.fill(cx, gy, cx + fw, gy + 5, pCol);
+                }
+            }
+
+            curX = px - 4;
+        }
+    }
+
+    public static boolean handleMinimizedTrayPreviewClick(int barX, int barY, int barW, int barH,
+                                                        double mouseX, double mouseY, Font font,
+                                                        List<LiveActivityManager.ActiveEntry> entries) {
+        if (entries == null || entries.isEmpty()) return false;
+        int trayW = getMinimizedTrayWidth(font, entries);
+        int divX = barX + barW - trayW;
+        int curX = barX + barW - 4;
+        for (int i = entries.size() - 1; i >= 0; i--) {
+            LiveActivityManager.ActiveEntry entry = entries.get(i);
+            int pw = getMinimizedPillWidth(font, entry);
+            int ph = barH - 8;
+            int px = curX - pw;
+            int py = barY + 4;
+            if (px < divX + 4) break;
+
+            if (TouchBarUi.hit(mouseX, mouseY, px, py, pw, ph)) {
+                LiveActivityManager.onNativeExpand(entry.activity.getId());
+                return true;
+            }
+            curX = px - 4;
+        }
+        return false;
+    }
+
+    public static void triggerDemoProgressActivity() {
+        TouchBarLiveActivity demo = TouchBarLiveActivity.builder("demo:brewing_timer")
+                .pluginId("minecrafttouchbar:advancements")
+                .title("Potion Brewing")
+                .subtitle("Swiftness II · 25s remaining")
+                .titleColor(0xFF70D8FF)
+                .subtitleColor(0xFFDDDDDD)
+                .backgroundColor(0xFF1D1F28)
+                .dismissible(true)
+                .minimizable(true)
+                .startMinimized(true)
+                .autoCountdownProgress(true)
+                .progressStyle(LiveActivityProgressStyle.RING)
+                .progressColor(0xFF55FFAA)
+                .iconItemStack(McCompat.createItemStack(Items.BREWING_STAND))
+                .durationMs(25000)
+                .priority(LiveActivityPriority.NORMAL)
+                .addButton(LiveActivityButton.builder("done", "Done")
+                        .backgroundColor(0xFF285838)
+                        .closeOnClick(true)
+                        .build())
+                .build();
+        TouchBarAPI.showLiveActivity(demo);
     }
 }

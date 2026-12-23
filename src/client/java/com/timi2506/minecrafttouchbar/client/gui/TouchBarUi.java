@@ -122,6 +122,53 @@ public final class TouchBarUi {
         }
     }
 
+    public static void drawNavItemWithIcon(GuiGraphicsExtractor extractor, Font font, int x, int y, int w, int h,
+                                           String label, String badge, boolean selected, boolean hovered, int accent,
+                                           int iconW, Runnable drawIcon) {
+        if (selected) {
+            extractor.fill(x, y, x + w, y + h, withAlpha(accent, hovered ? 0.16f : 0.12f));
+            extractor.fill(x, y + 3, x + 2, y + h - 3, accent);
+        } else if (hovered) {
+            extractor.fill(x, y, x + w, y + h, withAlpha(SURFACE_HOVER, 0.85f));
+        }
+
+        if (drawIcon != null) {
+            drawIcon.run();
+        }
+
+        int badgeW = 0;
+        if (badge != null && !badge.isEmpty()) {
+            badgeW = font.width(badge) + 8;
+        }
+
+        int textX = x + 7 + iconW + 5;
+        int maxTextW = Math.max(8, w - (textX - x) - 5 - badgeW);
+        String clipped = clipText(font, label, maxTextW);
+        int textColor = selected ? TEXT : (hovered ? TEXT : TEXT_DIM);
+        extractor.text(font, clipped, textX, y + (h - 8) / 2, textColor);
+
+        if (badge != null && !badge.isEmpty()) {
+            int bx = x + w - font.width(badge) - 7;
+            int badgeCol = selected ? mix(TEXT_DIM, accent, 0.5f) : TEXT_FAINT;
+            extractor.text(font, badge, bx, y + (h - 8) / 2, badgeCol);
+        }
+    }
+
+    public static void drawSmallCog(GuiGraphicsExtractor extractor, int x, int y, int color) {
+        int cx = x + 6;
+        int cy = y + 6;
+        extractor.fill(cx - 1, cy - 5, cx + 1, cy - 3, color);
+        extractor.fill(cx - 1, cy + 3, cx + 1, cy + 5, color);
+        extractor.fill(cx - 5, cy - 1, cx - 3, cy + 1, color);
+        extractor.fill(cx + 3, cy - 1, cx + 5, cy + 1, color);
+        extractor.fill(cx - 4, cy - 4, cx - 2, cy - 2, color);
+        extractor.fill(cx + 2, cy - 4, cx + 4, cy - 2, color);
+        extractor.fill(cx - 4, cy + 2, cx - 2, cy + 4, color);
+        extractor.fill(cx + 2, cy + 2, cx + 4, cy + 4, color);
+        extractor.fill(cx - 3, cy - 3, cx + 3, cy + 3, color);
+        extractor.fill(cx - 1, cy - 1, cx + 1, cy + 1, SIDEBAR);
+    }
+
     public static void drawTopTab(GuiGraphicsExtractor extractor, Font font, int x, int y, int w, int h,
                                   String label, boolean selected, boolean hovered, int accent) {
         if (selected) {
@@ -166,6 +213,30 @@ public final class TouchBarUi {
         int col = hovered ? TEXT : TEXT_DIM;
         drawBox(extractor, x, y, size, size, fill, border);
         extractor.centeredText(font, glyph, x + size / 2, y + (size - 8) / 2, col);
+    }
+
+    public static void drawCogButton(GuiGraphicsExtractor extractor, int x, int y, int size, boolean hovered) {
+        int fill = hovered ? withAlpha(ACCENT, 0.20f) : TRACK;
+        int border = hovered ? ACCENT : BORDER;
+        int col = hovered ? TEXT : TEXT_DIM;
+        drawBox(extractor, x, y, size, size, fill, border);
+
+        int cx = x + size / 2;
+        int cy = y + size / 2;
+        // Cardinal teeth (top, bottom, left, right)
+        extractor.fill(cx - 1, cy - 5, cx + 1, cy - 3, col);
+        extractor.fill(cx - 1, cy + 3, cx + 1, cy + 5, col);
+        extractor.fill(cx - 5, cy - 1, cx - 3, cy + 1, col);
+        extractor.fill(cx + 3, cy - 1, cx + 5, cy + 1, col);
+        // Diagonal teeth
+        extractor.fill(cx - 4, cy - 4, cx - 2, cy - 2, col);
+        extractor.fill(cx + 2, cy - 4, cx + 4, cy - 2, col);
+        extractor.fill(cx - 4, cy + 2, cx - 2, cy + 4, col);
+        extractor.fill(cx + 2, cy + 2, cx + 4, cy + 4, col);
+        // Outer ring
+        extractor.fill(cx - 3, cy - 3, cx + 3, cy + 3, col);
+        // Center hole
+        extractor.fill(cx - 1, cy - 1, cx + 1, cy + 1, fill);
     }
 
     public static void drawToggleSwitch(GuiGraphicsExtractor extractor, int x, int y, boolean on, boolean hovered) {

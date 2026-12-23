@@ -2,11 +2,13 @@ package com.timi2506.minecrafttouchbar.client.touchbar;
 
 import com.mojang.blaze3d.platform.InputConstants;
 import com.mojang.blaze3d.platform.Window;
+import com.timi2506.minecrafttouchbar.MinecraftTouchBar;
 import com.timi2506.minecrafttouchbar.client.compat.McCompat;
 import com.timi2506.minecrafttouchbar.client.mixin.KeyboardHandlerAccessor;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.Options;
+import net.minecraft.client.gui.screens.debug.GameModeSwitcherScreen;
 import net.minecraft.client.input.KeyEvent;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.Items;
@@ -41,7 +43,6 @@ public final class VirtualKeyManager {
     }
 
     private static final List<DebugAction> DEBUG_ACTIONS = List.of(
-            new DebugAction("f3", "debug:f3", "F3 Overlay", "F3", McCompat.inputConstant("KEY_F3", 292), true, Items.COMPASS),
             new DebugAction("f3_g", "debug:f3_g", "F3+G Chunks", "F3+G", McCompat.inputConstant("KEY_G", 71), false, Items.SCAFFOLDING),
             new DebugAction("f3_b", "debug:f3_b", "F3+B Hitbox", "F3+B", McCompat.inputConstant("KEY_B", 66), false, Items.GLASS),
             new DebugAction("f3_h", "debug:f3_h", "F3+H Tooltips", "F3+H", McCompat.inputConstant("KEY_H", 72), false, Items.NAME_TAG),
@@ -52,7 +53,7 @@ public final class VirtualKeyManager {
             new DebugAction("f3_p", "debug:f3_p", "F3+P AutoPause", "F3+P", McCompat.inputConstant("KEY_P", 80), false, Items.SHIELD),
             new DebugAction("f3_c", "debug:f3_c", "F3+C Coords", "F3+C", McCompat.inputConstant("KEY_C", 67), false, Items.MAP),
             new DebugAction("f3_i", "debug:f3_i", "F3+I CopyData", "F3+I", McCompat.inputConstant("KEY_I", 73), false, Items.COMMAND_BLOCK),
-            new DebugAction("f3_f4", "debug:f3_f4", "F3+F4 Mode", "F3+F4", McCompat.inputConstant("KEY_F4", 293), true, Items.NETHER_STAR),
+            new DebugAction("f3_f4", "debug:f3_f4", "F3+F4 Mode", "F3+F4", McCompat.inputConstant("KEY_F4", 293), false, Items.NETHER_STAR),
             new DebugAction("f3_f6", "debug:f3_f6", "F3+F6 Opts", "F3+F6", McCompat.inputConstant("KEY_F6", 295), false, Items.COMPARATOR)
     );
 
@@ -71,8 +72,8 @@ public final class VirtualKeyManager {
             new FnKeyAction("f12", "fn:f12", "F12", McCompat.inputConstant("KEY_F12", 301))
     );
 
+    private static final int SYNTHETIC_DEBUG_KEY = 0x5442;
     private static final Set<Integer> HELD_KEYS = ConcurrentHashMap.newKeySet();
-    private static int heldGameModeF3Key = -1;
 
     private VirtualKeyManager() {
     }
@@ -107,7 +108,6 @@ public final class VirtualKeyManager {
 
     public static List<String> getDefaultDebugMenuWidgetIds() {
         return List.of(
-                "debug:f3",
                 "debug:f3_g",
                 "debug:f3_b",
                 "debug:f3_h",
@@ -179,33 +179,6 @@ public final class VirtualKeyManager {
         for (int key : snapshot) {
             releaseKey(key);
         }
-        heldGameModeF3Key = -1;
-    }
-
-    public static void pressDebugGameModeSwitcher() {
-        Minecraft mc = Minecraft.getInstance();
-        if (mc == null || mc.options == null) return;
-
-        int f3Key = resolveKeyCode(mc.options.keyDebugModifier, McCompat.inputConstant("KEY_F3", 292));
-        int f4Key = resolveKeyCode(mc.options.keyDebugSwitchGameMode, McCompat.inputConstant("KEY_F4", 293));
-
-        heldGameModeF3Key = f3Key;
-        pressKey(f3Key);
-        tapKey(f4Key);
-    }
-
-    public static void releaseDebugGameModeSwitcher() {
-        if (heldGameModeF3Key > 0) {
-            int f3Key = heldGameModeF3Key;
-            heldGameModeF3Key = -1;
-            releaseKey(f3Key);
-        } else {
-            Minecraft mc = Minecraft.getInstance();
-            int f3Key = (mc != null && mc.options != null)
-                    ? resolveKeyCode(mc.options.keyDebugModifier, McCompat.inputConstant("KEY_F3", 292))
-                    : McCompat.inputConstant("KEY_F3", 292);
-            releaseKey(f3Key);
-        }
     }
 
     public static void triggerDebugCombo(String widgetId) {
@@ -213,41 +186,44 @@ public final class VirtualKeyManager {
         if (mc == null || mc.options == null || mc.getWindow() == null || mc.keyboardHandler == null) return;
 
         Options opts = mc.options;
-        int keyCode = switch (widgetId) {
-            case "debug:f3_g" -> resolveKeyCode(opts.keyDebugShowChunkBorders, McCompat.inputConstant("KEY_G", 71));
-            case "debug:f3_b" -> resolveKeyCode(opts.keyDebugShowHitboxes, McCompat.inputConstant("KEY_B", 66));
-            case "debug:f3_h" -> resolveKeyCode(opts.keyDebugShowAdvancedTooltips, McCompat.inputConstant("KEY_H", 72));
-            case "debug:f3_a" -> resolveKeyCode(opts.keyDebugReloadChunk, McCompat.inputConstant("KEY_A", 65));
-            case "debug:f3_d" -> resolveKeyCode(opts.keyDebugClearChat, McCompat.inputConstant("KEY_D", 68));
-            case "debug:f3_n" -> resolveKeyCode(opts.keyDebugSpectate, McCompat.inputConstant("KEY_N", 78));
-            case "debug:f3_t" -> resolveKeyCode(opts.keyDebugReloadResourcePacks, McCompat.inputConstant("KEY_T", 84));
-            case "debug:f3_p" -> resolveKeyCode(opts.keyDebugFocusPause, McCompat.inputConstant("KEY_P", 80));
-            case "debug:f3_c" -> resolveKeyCode(opts.keyDebugCopyLocation, McCompat.inputConstant("KEY_C", 67));
-            case "debug:f3_i" -> resolveKeyCode(opts.keyDebugCopyRecreateCommand, McCompat.inputConstant("KEY_I", 73));
-            case "debug:f3_f4" -> resolveKeyCode(opts.keyDebugSwitchGameMode, McCompat.inputConstant("KEY_F4", 293));
-            case "debug:f3_f6" -> resolveKeyCode(opts.keyDebugDebugOptions, McCompat.inputConstant("KEY_F6", 295));
-            default -> {
-                DebugAction act = getDebugActionByWidgetId(widgetId);
-                yield act != null ? act.defaultGlfwKey() : -1;
-            }
+        KeyMapping mapping = switch (widgetId) {
+            case "debug:f3_g" -> opts.keyDebugShowChunkBorders;
+            case "debug:f3_b" -> opts.keyDebugShowHitboxes;
+            case "debug:f3_h" -> opts.keyDebugShowAdvancedTooltips;
+            case "debug:f3_a" -> opts.keyDebugReloadChunk;
+            case "debug:f3_d" -> opts.keyDebugClearChat;
+            case "debug:f3_n" -> opts.keyDebugSpectate;
+            case "debug:f3_t" -> opts.keyDebugReloadResourcePacks;
+            case "debug:f3_p" -> opts.keyDebugFocusPause;
+            case "debug:f3_c" -> opts.keyDebugCopyLocation;
+            case "debug:f3_i" -> opts.keyDebugCopyRecreateCommand;
+            case "debug:f3_f4" -> opts.keyDebugSwitchGameMode;
+            case "debug:f3_f6" -> opts.keyDebugDebugOptions;
+            default -> null;
         };
+        if (mapping == null) return;
 
-        if (keyCode <= 0) return;
-        int scancode = McCompat.resolveScancode(keyCode);
-        int mods = computeModifiers(mc.getWindow());
-        ((KeyboardHandlerAccessor) mc.keyboardHandler).minecrafttouchbar$invokeHandleDebugKeys(
-                McCompat.createKeyEvent(keyCode, scancode, mods)
-        );
-    }
-
-    private static int resolveKeyCode(KeyMapping mapping, int fallbackGlfwKey) {
-        if (mapping != null && !mapping.isUnbound()) {
-            InputConstants.Key key = InputConstants.getKey(mapping.saveString());
-            if (McCompat.isKeyboardType(key.getType()) && key.getValue() > 0) {
-                return key.getValue();
-            }
+        InputConstants.Key originalKey = InputConstants.UNKNOWN;
+        try {
+            originalKey = InputConstants.getKey(mapping.saveString());
+        } catch (Throwable ignored) {
         }
-        return fallbackGlfwKey;
+
+        InputConstants.Key syntheticKey = McCompat.getKeyboardType().getOrCreate(SYNTHETIC_DEBUG_KEY);
+        KeyEvent event = McCompat.createKeyEvent(SYNTHETIC_DEBUG_KEY, 0, computeModifiers(mc.getWindow()));
+
+        mapping.setKey(syntheticKey);
+        try {
+            if ("debug:f3_f4".equals(widgetId) && mc.gui != null && mc.gui.screen() instanceof GameModeSwitcherScreen screen) {
+                screen.keyPressed(event);
+            } else {
+                ((KeyboardHandlerAccessor) mc.keyboardHandler).minecrafttouchbar$invokeHandleDebugKeys(event);
+            }
+        } catch (Throwable t) {
+            MinecraftTouchBar.LOGGER.error("Failed to trigger debug combo '{}': {}", widgetId, t.getMessage(), t);
+        } finally {
+            mapping.setKey(originalKey);
+        }
     }
 
     private static int computeModifiers(Window window) {

@@ -1,5 +1,9 @@
 package com.timi2506.minecrafttouchbar.api;
 
+import net.minecraft.client.gui.screens.Screen;
+
+import java.util.List;
+
 /**
  * Entrypoint interface for MinecraftTouchBar plugins.
  * Third-party Fabric mods can register an implementation under the
@@ -30,4 +34,32 @@ public interface MinecraftTouchBarPlugin {
      * Called once on client initialization when MinecraftTouchBar discovers this plugin.
      */
     void onInitializeTouchBar(TouchBarAPI api);
+
+    /**
+     * Optional per-plugin configuration options shown when clicking the settings cog on this plugin.
+     */
+    default List<TouchBarControlOption> getOptions() {
+        return List.of();
+    }
+
+    /**
+     * Whether this plugin provides a custom Fabric {@link Screen} for advanced configuration.
+     */
+    default boolean hasConfigScreen() {
+        return false;
+    }
+
+    /**
+     * Optional custom configuration {@link Screen} opened from the plugin's settings cog.
+     */
+    default Screen createConfigScreen(Screen parent) {
+        return null;
+    }
+
+    /**
+     * Returns true if this plugin exposes either declarative options or a custom config screen.
+     */
+    default boolean hasConfig() {
+        return !getOptions().isEmpty() || hasConfigScreen();
+    }
 }

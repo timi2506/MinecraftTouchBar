@@ -1,17 +1,22 @@
 package com.timi2506.minecrafttouchbar.client.touchbar;
 
+import com.timi2506.minecrafttouchbar.api.TouchBarControl;
+import com.timi2506.minecrafttouchbar.api.TouchBarControlKind;
 import com.timi2506.minecrafttouchbar.client.compat.McCompat;
 import com.timi2506.minecrafttouchbar.client.config.MacroEntry;
 import com.timi2506.minecrafttouchbar.client.config.MacroScope;
 import com.timi2506.minecrafttouchbar.client.config.MenuEntry;
 import com.timi2506.minecrafttouchbar.client.config.ModConfig;
+import com.timi2506.minecrafttouchbar.client.config.ProfileEntry;
 import com.timi2506.minecrafttouchbar.client.gui.LiveActivitiesScreen;
 import com.timi2506.minecrafttouchbar.client.gui.TouchBarConfigScreen;
 import com.timi2506.minecrafttouchbar.client.integration.LitematicaIntegration;
 import com.timi2506.minecrafttouchbar.client.liveactivity.LiveActivityManager;
+import com.timi2506.minecrafttouchbar.client.plugin.CustomControlRegistry;
 import net.minecraft.client.CameraType;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.ChatScreen;
+import net.minecraft.client.gui.screens.debug.DebugOptionsScreen;
 import net.minecraft.client.gui.screens.debug.GameModeSwitcherScreen;
 import net.minecraft.world.item.ItemStack;
 
@@ -27,11 +32,17 @@ public class TouchBarManager {
     private static CameraType lastCameraType = null;
     private static final ItemStack[] lastHotbarStacks = new ItemStack[9];
     private static String lastWorldOrServer = "";
+    private static String lastEffectiveProfileId = "";
     private static int tickCounter = 0;
     private static boolean hudIconsLoaded = false;
     private static boolean wasInGame = false;
     private static boolean wasInConfigScreen = false;
     private static boolean lastShowEmptySlots = false;
+    private static boolean lastShowItemCounts = true;
+    private static boolean lastStatsShowHealth = true;
+    private static boolean lastStatsShowFood = true;
+    private static boolean lastStatsShowArmor = true;
+    private static boolean lastPerspectiveIconOnly = false;
     public static String currentMenuId = null;
 
     public static void init() {
@@ -71,6 +82,7 @@ public class TouchBarManager {
                 (mc.gui.screen() == null ||
                  mc.gui.screen() instanceof ChatScreen ||
                  mc.gui.screen() instanceof GameModeSwitcherScreen ||
+                 mc.gui.screen() instanceof DebugOptionsScreen ||
                  VirtualKeyManager.hasHeldKeys());
     }
 
@@ -93,30 +105,33 @@ public class TouchBarManager {
             return;
         }
 
-        if (LiveActivityManager.hasActiveActivity()) {
+        if (LiveActivityManager.hasExpandedActivity()) {
             return;
         }
 
         TouchBarBridge.clearCustomButtons();
         TouchBarBridge.clearMacros();
+        CustomControlRegistry.clearVisibleControls();
 
         List<String> items = new ArrayList<>();
         List<String> widgetsToRender;
+        String currentWorld = ModConfig.getCurrentWorldOrServer();
+        ProfileEntry effectiveProfile = cfg.getEffectiveProfile(currentWorld);
+        lastEffectiveProfileId = effectiveProfile != null ? effectiveProfile.id : "";
+        List<String> profileWidgets = cfg.getEffectiveWidgetIds(currentWorld);
 
         if (currentMenuId != null) {
             MenuEntry currentMenu = cfg.getMenuById(currentMenuId);
             if (currentMenu == null) {
                 currentMenuId = null;
-                widgetsToRender = cfg.activeWidgetIds;
+                widgetsToRender = profileWidgets;
             } else {
                 items.add("com.timi2506.touchbar.close_menu");
                 widgetsToRender = currentMenu.activeWidgetIds;
             }
         } else {
-            widgetsToRender = cfg.activeWidgetIds;
+            widgetsToRender = profileWidgets;
         }
-
-        String currentWorld = ModConfig.getCurrentWorldOrServer();
 
         // Iterate through user-defined widget order
         for (String widgetId : widgetsToRender) {
@@ -162,11 +177,7 @@ public class TouchBarManager {
                 VirtualKeyManager.DebugAction action = VirtualKeyManager.getDebugActionByWidgetId(widgetId);
                 if (action != null) {
                     String btnId = "com.timi2506.touchbar.custom.debug." + action.id();
-                    if (action.holdable()) {
-                        TouchBarBridge.registerHoldButton(btnId, action.touchBarLabel(), action.widgetId(), action.defaultGlfwKey(), 0xFF283442);
-                    } else {
-                        TouchBarBridge.registerButton(btnId, action.touchBarLabel(), action.widgetId(), TouchBarBridge.ACTION_DEBUG_COMBO, action.defaultGlfwKey(), false, null);
-                    }
+                    TouchBarBridge.registerButton(btnId, action.touchBarLabel(), action.widgetId(), TouchBarBridge.ACTION_DEBUG_COMBO, action.defaultGlfwKey(), false, null);
                     items.add(btnId);
                 }
             } else if (widgetId.startsWith("fn:")) {
@@ -176,11 +187,20 @@ public class TouchBarManager {
                     TouchBarBridge.registerHoldButton(btnId, action.label(), action.widgetId(), action.glfwKey(), 0xFF2C2C34);
                     items.add(btnId);
                 }
+            } else if (widgetId.startsWith("plugin:")) {
+                registerPluginWidget(widgetId, items);
             }
         }
 
+        boolean centerAlign = "center".equalsIgnoreCase(cfg.getEffectiveAlignment(currentWorld));
         TouchBarBridge.setActiveItems(String.join(",", items));
+        TouchBarBridge.setAlignment(centerAlign);
         TouchBarBridge.refresh();
+        LiveActivityManager.syncMinimizedTrayToNative();
+
+        String chatLbl = cfg.chatIconOnly ? "" : (cfg.chatLabel == null || cfg.chatLabel.isBlank() ? "Chat" : cfg.chatLabel);
+        TouchBarBridge.setChatLabel(chatLbl);
+        TouchBarBridge.setAlignment(centerAlign);
 
         // Reset caches so values immediately sync
         lastSelectedSlot = -1;
@@ -189,6 +209,11 @@ public class TouchBarManager {
         lastArmor = -1;
         lastCameraType = null;
         lastShowEmptySlots = !cfg.showEmptyHotbarSlots;
+        lastShowItemCounts = !cfg.hotbarShowItemCounts;
+        lastStatsShowHealth = !cfg.statsShowHealth;
+        lastStatsShowFood = !cfg.statsShowFood;
+        lastStatsShowArmor = !cfg.statsShowArmor;
+        lastPerspectiveIconOnly = !cfg.perspectiveIconOnly;
         Arrays.fill(lastHotbarStacks, null);
     }
 
@@ -221,18 +246,23 @@ public class TouchBarManager {
     }
 
     public static void syncPreview(List<String> widgetIds, boolean showEmptySlots) {
-        syncPreview(widgetIds, showEmptySlots, false);
+        syncPreview(widgetIds, showEmptySlots, false, null);
     }
 
     public static void syncPreview(List<String> widgetIds, boolean showEmptySlots, boolean isMenuPreview) {
+        syncPreview(widgetIds, showEmptySlots, isMenuPreview, null);
+    }
+
+    public static void syncPreview(List<String> widgetIds, boolean showEmptySlots, boolean isMenuPreview, String alignmentOverride) {
         if (!TouchBarBridge.isSupported()) return;
-        if (LiveActivityManager.hasActiveActivity()) return;
+        if (LiveActivityManager.hasExpandedActivity()) return;
 
         Minecraft mc = Minecraft.getInstance();
         ModConfig cfg = ModConfig.get();
 
         TouchBarBridge.clearCustomButtons();
         TouchBarBridge.clearMacros();
+        CustomControlRegistry.clearVisibleControls();
 
         // 1. Build items list and register custom buttons
         List<String> items = new ArrayList<>();
@@ -279,11 +309,7 @@ public class TouchBarManager {
                 VirtualKeyManager.DebugAction action = VirtualKeyManager.getDebugActionByWidgetId(widgetId);
                 if (action != null) {
                     String btnId = "com.timi2506.touchbar.custom.debug." + action.id();
-                    if (action.holdable()) {
-                        TouchBarBridge.registerHoldButton(btnId, action.touchBarLabel(), action.widgetId(), action.defaultGlfwKey(), 0xFF283442);
-                    } else {
-                        TouchBarBridge.registerButton(btnId, action.touchBarLabel(), action.widgetId(), TouchBarBridge.ACTION_DEBUG_COMBO, action.defaultGlfwKey(), false, null);
-                    }
+                    TouchBarBridge.registerButton(btnId, action.touchBarLabel(), action.widgetId(), TouchBarBridge.ACTION_DEBUG_COMBO, action.defaultGlfwKey(), false, null);
                     items.add(btnId);
                 }
             } else if (widgetId.startsWith("fn:")) {
@@ -293,11 +319,16 @@ public class TouchBarManager {
                     TouchBarBridge.registerHoldButton(btnId, action.label(), action.widgetId(), action.glfwKey(), 0xFF2C2C34);
                     items.add(btnId);
                 }
+            } else if (widgetId.startsWith("plugin:")) {
+                registerPluginWidget(widgetId, items);
             }
         }
 
+        String align = (alignmentOverride != null && !alignmentOverride.isBlank()) ? alignmentOverride : cfg.touchBarAlignment;
         TouchBarBridge.setActiveItems(String.join(",", items));
+        TouchBarBridge.setAlignment("center".equalsIgnoreCase(align));
         TouchBarBridge.refresh();
+        LiveActivityManager.syncMinimizedTrayToNative();
 
         // 2. Ensure HUD icons are loaded
         if (!hudIconsLoaded && mc.getResourceManager() != null) {
@@ -319,7 +350,7 @@ public class TouchBarManager {
                 ItemStack stack = demoStacks[i];
                 if (showEmptySlots || (stack != null && !stack.isEmpty())) {
                     byte[] png = (stack != null && !stack.isEmpty()) ? ItemTextureResolver.getItemTexture(stack) : null;
-                    int count = (stack != null && !stack.isEmpty()) ? stack.getCount() : 0;
+                    int count = (cfg.hotbarShowItemCounts && stack != null && !stack.isEmpty()) ? stack.getCount() : 0;
                     TouchBarBridge.addHotbarSlot(i, i == currentSlot, count, png);
                 }
             }
@@ -327,21 +358,30 @@ public class TouchBarManager {
 
         // 4. Populate demo stats
         if (widgetIds.contains("stats")) {
-            float hp = (mc.player != null) ? mc.player.getHealth() : 20.0f;
+            float hp = cfg.statsShowHealth ? ((mc.player != null) ? mc.player.getHealth() : 20.0f) : -1.0f;
             float maxHp = (mc.player != null) ? mc.player.getMaxHealth() : 20.0f;
-            int food = (mc.player != null) ? mc.player.getFoodData().getFoodLevel() : 20;
-            int armor = (mc.player != null) ? mc.player.getArmorValue() : 4;
+            int food = cfg.statsShowFood ? ((mc.player != null) ? mc.player.getFoodData().getFoodLevel() : 20) : -1;
+            int armor = cfg.statsShowArmor ? ((mc.player != null) ? mc.player.getArmorValue() : 4) : 0;
             TouchBarBridge.setStatsValues(hp, maxHp, food, armor);
         }
 
         // 5. Populate demo perspective
         if (widgetIds.contains("perspective")) {
-            String camStr = (mc.options != null) ? switch (mc.options.getCameraType()) {
-                case FIRST_PERSON -> "1st";
-                case THIRD_PERSON_BACK -> "3rd";
-                case THIRD_PERSON_FRONT -> "Front";
-            } : "1st";
+            String camStr = "";
+            if (!cfg.perspectiveIconOnly) {
+                camStr = (mc.options != null) ? switch (mc.options.getCameraType()) {
+                    case FIRST_PERSON -> "1st";
+                    case THIRD_PERSON_BACK -> "3rd";
+                    case THIRD_PERSON_FRONT -> "Front";
+                } : "1st";
+            }
             TouchBarBridge.setPerspective(camStr);
+        }
+
+        // 6. Populate chat label
+        if (widgetIds.contains("chat")) {
+            String chatLbl = cfg.chatIconOnly ? "" : (cfg.chatLabel == null || cfg.chatLabel.isBlank() ? "Chat" : cfg.chatLabel);
+            TouchBarBridge.setChatLabel(chatLbl);
         }
     }
 
@@ -401,7 +441,7 @@ public class TouchBarManager {
             syncLayout();
         }
 
-        if (LiveActivityManager.hasActiveActivity()) {
+        if (LiveActivityManager.hasExpandedActivity()) {
             return;
         }
 
@@ -418,21 +458,38 @@ public class TouchBarManager {
 
         tickCounter++;
 
-        // Periodic check for world / server change every 20 ticks (1 second)
+        if (tickCounter % 4 == 0) {
+            CustomControlRegistry.tickDynamicControls();
+        }
+
+        // Periodic check for world / server / auto-apply profile change every 20 ticks (1 second)
         if (tickCounter % 20 == 0) {
             String currentWorld = ModConfig.getCurrentWorldOrServer();
-            if (!currentWorld.equals(lastWorldOrServer)) {
+            ProfileEntry effProfile = ModConfig.get().getEffectiveProfile(currentWorld);
+            String effId = effProfile != null ? effProfile.id : "";
+            if (!currentWorld.equals(lastWorldOrServer) || !effId.equals(lastEffectiveProfileId)) {
                 lastWorldOrServer = currentWorld;
+                lastEffectiveProfileId = effId;
                 syncLayout();
             }
         }
 
+        List<String> activeWidgets = cfg.getEffectiveWidgetIds(ModConfig.getCurrentWorldOrServer());
+        if (currentMenuId != null) {
+            MenuEntry currentMenu = cfg.getMenuById(currentMenuId);
+            if (currentMenu != null) {
+                activeWidgets = currentMenu.activeWidgetIds;
+            }
+        }
+
         // Hotbar update
-        boolean hasHotbar = cfg.activeWidgetIds.contains("hotbar");
+        boolean hasHotbar = activeWidgets.contains("hotbar");
         if (hasHotbar) {
             boolean showEmpty = cfg.showEmptyHotbarSlots;
-            boolean hotbarChanged = (showEmpty != lastShowEmptySlots);
+            boolean showCounts = cfg.hotbarShowItemCounts;
+            boolean hotbarChanged = (showEmpty != lastShowEmptySlots) || (showCounts != lastShowItemCounts);
             lastShowEmptySlots = showEmpty;
+            lastShowItemCounts = showCounts;
 
             for (int i = 0; i < 9; i++) {
                 ItemStack current = mc.player.getInventory().getItem(i);
@@ -451,7 +508,8 @@ public class TouchBarManager {
                     ItemStack stack = mc.player.getInventory().getItem(i);
                     if (showEmpty || !stack.isEmpty()) {
                         byte[] png = stack.isEmpty() ? null : ItemTextureResolver.getItemTexture(stack);
-                        TouchBarBridge.addHotbarSlot(i, i == currentSlot, stack.getCount(), png);
+                        int cnt = (showCounts && !stack.isEmpty()) ? stack.getCount() : 0;
+                        TouchBarBridge.addHotbarSlot(i, i == currentSlot, cnt, png);
                     }
                 }
                 lastSelectedSlot = currentSlot;
@@ -462,28 +520,35 @@ public class TouchBarManager {
         }
 
         // Stats (Health, Food, Armor)
-        boolean hasStats = cfg.activeWidgetIds.contains("stats");
+        boolean hasStats = activeWidgets.contains("stats");
         if (hasStats) {
-            float hp = mc.player.getHealth();
+            float hp = cfg.statsShowHealth ? mc.player.getHealth() : -1.0f;
             float maxHp = mc.player.getMaxHealth();
-            int food = mc.player.getFoodData().getFoodLevel();
-            int armor = mc.player.getArmorValue();
+            int food = cfg.statsShowFood ? mc.player.getFoodData().getFoodLevel() : -1;
+            int armor = cfg.statsShowArmor ? mc.player.getArmorValue() : 0;
 
-            if (hp != lastHealth || food != lastFood || armor != lastArmor) {
+            if (hp != lastHealth || food != lastFood || armor != lastArmor
+                    || cfg.statsShowHealth != lastStatsShowHealth
+                    || cfg.statsShowFood != lastStatsShowFood
+                    || cfg.statsShowArmor != lastStatsShowArmor) {
                 lastHealth = hp;
                 lastFood = food;
                 lastArmor = armor;
+                lastStatsShowHealth = cfg.statsShowHealth;
+                lastStatsShowFood = cfg.statsShowFood;
+                lastStatsShowArmor = cfg.statsShowArmor;
                 TouchBarBridge.setStatsValues(hp, maxHp, food, armor);
             }
         }
 
         // Perspective
-        boolean hasPerspective = cfg.activeWidgetIds.contains("perspective");
+        boolean hasPerspective = activeWidgets.contains("perspective");
         if (hasPerspective && mc.options != null) {
             CameraType cam = mc.options.getCameraType();
-            if (cam != lastCameraType) {
+            if (cam != lastCameraType || cfg.perspectiveIconOnly != lastPerspectiveIconOnly) {
                 lastCameraType = cam;
-                String camStr = switch (cam) {
+                lastPerspectiveIconOnly = cfg.perspectiveIconOnly;
+                String camStr = cfg.perspectiveIconOnly ? "" : switch (cam) {
                     case FIRST_PERSON -> "1st";
                     case THIRD_PERSON_BACK -> "3rd";
                     case THIRD_PERSON_FRONT -> "Front";
@@ -503,14 +568,32 @@ public class TouchBarManager {
                 LiveActivityManager.onNativeDismiss();
                 return;
             }
+            if (actionType == TouchBarBridge.ACTION_LIVE_ACTIVITY_MINIMIZE) {
+                LiveActivityManager.onNativeMinimize();
+                return;
+            }
+            if (actionType == TouchBarBridge.ACTION_LIVE_ACTIVITY_EXPAND) {
+                LiveActivityManager.onNativeExpand(strValue);
+                return;
+            }
             if (actionType == TouchBarBridge.ACTION_LIVE_ACTIVITY_BUTTON) {
                 LiveActivityManager.onNativeButtonClick(intValue, strValue);
                 return;
             }
+            if (actionType == TouchBarBridge.ACTION_PLUGIN_CONTROL_CLICK) {
+                CustomControlRegistry.handleClick(strValue);
+                return;
+            }
+            if (actionType == TouchBarBridge.ACTION_PLUGIN_CONTROL_PRESS) {
+                CustomControlRegistry.handlePress(strValue);
+                return;
+            }
+            if (actionType == TouchBarBridge.ACTION_PLUGIN_CONTROL_RELEASE) {
+                CustomControlRegistry.handleRelease(strValue);
+                return;
+            }
             if (actionType == TouchBarBridge.ACTION_KEY_RELEASE) {
-                if ("debug:f3_f4".equals(strValue)) {
-                    VirtualKeyManager.releaseDebugGameModeSwitcher();
-                } else if (intValue > 0) {
+                if (intValue > 0) {
                     VirtualKeyManager.releaseKey(intValue);
                 }
                 return;
@@ -546,9 +629,7 @@ public class TouchBarManager {
                     }
                 }
                 case TouchBarBridge.ACTION_KEY_PRESS -> {
-                    if ("debug:f3_f4".equals(strValue)) {
-                        VirtualKeyManager.pressDebugGameModeSwitcher();
-                    } else if (intValue > 0) {
+                    if (intValue > 0) {
                         VirtualKeyManager.pressKey(intValue);
                     }
                 }
@@ -578,5 +659,28 @@ public class TouchBarManager {
                 }
             }
         });
+    }
+
+    private static void registerPluginWidget(String widgetId, List<String> items) {
+        CustomControlRegistry.RegisteredControl rc = CustomControlRegistry.getEntryByWidgetId(widgetId);
+        if (rc == null) return;
+        TouchBarControl ctrl = rc.getControl();
+        if (!CustomControlRegistry.isControlEnabled(ctrl)) return;
+
+        String btnId = "com.timi2506.touchbar.plugin." + ctrl.getId();
+        String label = CustomControlRegistry.evaluateLabel(rc);
+        if (ctrl.getKind() == TouchBarControlKind.HOLD_KEY) {
+            TouchBarBridge.registerPluginHoldButton(btnId, label, ctrl.getId(), ctrl.getBackgroundColor());
+        } else {
+            boolean active = CustomControlRegistry.evaluateActive(rc);
+            float progress = CustomControlRegistry.evaluateProgress(rc);
+            TouchBarBridge.registerPluginButton(
+                    btnId, label, ctrl.getId(), ctrl.isIconOnly(),
+                    ctrl.getBackgroundColor(), ctrl.getActiveColor(),
+                    active, progress, ctrl.getProgressColor(), ctrl.getIconPng()
+            );
+        }
+        CustomControlRegistry.markVisible(ctrl.getId(), btnId);
+        items.add(btnId);
     }
 }

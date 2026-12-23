@@ -145,6 +145,15 @@ public final class McCompat {
         return "KEYSYM".equals(name) || "KEYBOARD".equals(name);
     }
 
+    public static InputConstants.Type getKeyboardType() {
+        for (InputConstants.Type type : InputConstants.Type.values()) {
+            if (isKeyboardType(type)) {
+                return type;
+            }
+        }
+        return InputConstants.Type.values()[0];
+    }
+
     public static KeyEvent createKeyEvent(int glfwKey, int scancode, int modifiers) {
         try {
             if (KEY_EVENT_4 != null) {

@@ -25,6 +25,11 @@ public class TouchBarBridge {
     public static final int ACTION_KEY_PRESS = 10;
     public static final int ACTION_KEY_RELEASE = 11;
     public static final int ACTION_DEBUG_COMBO = 12;
+    public static final int ACTION_LIVE_ACTIVITY_MINIMIZE = 13;
+    public static final int ACTION_LIVE_ACTIVITY_EXPAND = 14;
+    public static final int ACTION_PLUGIN_CONTROL_CLICK = 15;
+    public static final int ACTION_PLUGIN_CONTROL_PRESS = 16;
+    public static final int ACTION_PLUGIN_CONTROL_RELEASE = 17;
 
     private static boolean isMac = false;
     private static boolean isLoaded = false;
@@ -36,6 +41,10 @@ public class TouchBarBridge {
     private static MethodHandle mhSetHudIcons;
     private static MethodHandle mhSetStatsValues;
     private static MethodHandle mhSetPerspective;
+    private static MethodHandle mhSetChatLabel;
+    private static MethodHandle mhSetAlignment;
+    private static MethodHandle mhSetPreviewWindowVisible;
+    private static MethodHandle mhIsPreviewWindowVisible;
     private static MethodHandle mhClearMacros;
     private static MethodHandle mhAddMacro;
     private static MethodHandle mhClearCustomButtons;
@@ -47,6 +56,13 @@ public class TouchBarBridge {
     private static MethodHandle mhAddLiveActivityButton;
     private static MethodHandle mhShowLiveActivity;
     private static MethodHandle mhHideLiveActivity;
+    private static MethodHandle mhClearMinimizedActivities;
+    private static MethodHandle mhAddMinimizedActivity;
+    private static MethodHandle mhCommitMinimizedActivities;
+    private static MethodHandle mhUpdateLiveActivityProgress;
+    private static MethodHandle mhRegisterPluginButton;
+    private static MethodHandle mhRegisterPluginHoldButton;
+    private static MethodHandle mhUpdatePluginButton;
 
     public static boolean init() {
         String os = System.getProperty("os.name").toLowerCase();
@@ -81,6 +97,14 @@ public class TouchBarBridge {
                     FunctionDescriptor.ofVoid(ValueLayout.JAVA_FLOAT, ValueLayout.JAVA_FLOAT, ValueLayout.JAVA_INT, ValueLayout.JAVA_INT));
             mhSetPerspective = linker.downcallHandle(lookup.find("touchbar_set_perspective").orElseThrow(),
                     FunctionDescriptor.ofVoid(ValueLayout.ADDRESS));
+            mhSetChatLabel = linker.downcallHandle(lookup.find("touchbar_set_chat_label").orElseThrow(),
+                    FunctionDescriptor.ofVoid(ValueLayout.ADDRESS));
+            mhSetAlignment = linker.downcallHandle(lookup.find("touchbar_set_alignment").orElseThrow(),
+                    FunctionDescriptor.ofVoid(ValueLayout.JAVA_INT));
+            mhSetPreviewWindowVisible = linker.downcallHandle(lookup.find("touchbar_set_preview_window_visible").orElseThrow(),
+                    FunctionDescriptor.ofVoid(ValueLayout.JAVA_INT));
+            mhIsPreviewWindowVisible = linker.downcallHandle(lookup.find("touchbar_is_preview_window_visible").orElseThrow(),
+                    FunctionDescriptor.of(ValueLayout.JAVA_INT));
             mhClearMacros = linker.downcallHandle(lookup.find("touchbar_clear_macros").orElseThrow(),
                     FunctionDescriptor.ofVoid());
             mhAddMacro = linker.downcallHandle(lookup.find("touchbar_add_macro").orElseThrow(),
@@ -106,9 +130,31 @@ public class TouchBarBridge {
             mhShowLiveActivity = linker.downcallHandle(lookup.find("touchbar_show_live_activity").orElseThrow(),
                     FunctionDescriptor.ofVoid(ValueLayout.ADDRESS, ValueLayout.ADDRESS, ValueLayout.ADDRESS,
                             ValueLayout.JAVA_INT, ValueLayout.JAVA_INT, ValueLayout.JAVA_INT, ValueLayout.JAVA_INT,
-                            ValueLayout.JAVA_INT, ValueLayout.JAVA_INT, ValueLayout.ADDRESS, ValueLayout.JAVA_INT));
+                            ValueLayout.JAVA_INT, ValueLayout.JAVA_INT, ValueLayout.JAVA_INT,
+                            ValueLayout.JAVA_FLOAT, ValueLayout.JAVA_INT, ValueLayout.JAVA_INT,
+                            ValueLayout.ADDRESS, ValueLayout.JAVA_INT));
             mhHideLiveActivity = linker.downcallHandle(lookup.find("touchbar_hide_live_activity").orElseThrow(),
                     FunctionDescriptor.ofVoid());
+            mhClearMinimizedActivities = linker.downcallHandle(lookup.find("touchbar_clear_minimized_activities").orElseThrow(),
+                    FunctionDescriptor.ofVoid());
+            mhAddMinimizedActivity = linker.downcallHandle(lookup.find("touchbar_add_minimized_activity").orElseThrow(),
+                    FunctionDescriptor.ofVoid(ValueLayout.ADDRESS, ValueLayout.ADDRESS, ValueLayout.JAVA_INT,
+                            ValueLayout.JAVA_INT, ValueLayout.JAVA_FLOAT, ValueLayout.JAVA_INT,
+                            ValueLayout.JAVA_INT, ValueLayout.ADDRESS, ValueLayout.JAVA_INT));
+            mhCommitMinimizedActivities = linker.downcallHandle(lookup.find("touchbar_commit_minimized_activities").orElseThrow(),
+                    FunctionDescriptor.ofVoid());
+            mhUpdateLiveActivityProgress = linker.downcallHandle(lookup.find("touchbar_update_live_activity_progress").orElseThrow(),
+                    FunctionDescriptor.ofVoid(ValueLayout.ADDRESS, ValueLayout.JAVA_FLOAT, ValueLayout.ADDRESS));
+            mhRegisterPluginButton = linker.downcallHandle(lookup.find("touchbar_register_plugin_button").orElseThrow(),
+                    FunctionDescriptor.ofVoid(ValueLayout.ADDRESS, ValueLayout.ADDRESS, ValueLayout.ADDRESS,
+                            ValueLayout.JAVA_INT, ValueLayout.JAVA_INT, ValueLayout.JAVA_INT, ValueLayout.JAVA_INT,
+                            ValueLayout.JAVA_FLOAT, ValueLayout.JAVA_INT, ValueLayout.ADDRESS, ValueLayout.JAVA_INT));
+            mhRegisterPluginHoldButton = linker.downcallHandle(lookup.find("touchbar_register_plugin_hold_button").orElseThrow(),
+                    FunctionDescriptor.ofVoid(ValueLayout.ADDRESS, ValueLayout.ADDRESS, ValueLayout.ADDRESS,
+                            ValueLayout.JAVA_INT));
+            mhUpdatePluginButton = linker.downcallHandle(lookup.find("touchbar_update_plugin_button").orElseThrow(),
+                    FunctionDescriptor.ofVoid(ValueLayout.ADDRESS, ValueLayout.ADDRESS, ValueLayout.JAVA_INT,
+                            ValueLayout.JAVA_FLOAT));
 
             // Register callback
             MethodHandle cbHandle = MethodHandles.lookup().findStatic(
@@ -238,6 +284,40 @@ public class TouchBarBridge {
         }
     }
 
+    public static void setChatLabel(String label) {
+        if (!isLoaded) return;
+        try (Arena arena = Arena.ofConfined()) {
+            MemorySegment cStr = arena.allocateFrom(label != null ? label : "");
+            mhSetChatLabel.invoke(cStr);
+        } catch (Throwable ignored) {
+        }
+    }
+
+    public static void setAlignment(boolean centered) {
+        if (!isLoaded) return;
+        try {
+            mhSetAlignment.invoke(centered ? 1 : 0);
+        } catch (Throwable ignored) {
+        }
+    }
+
+    public static void setPreviewWindowVisible(boolean visible) {
+        if (!isLoaded) return;
+        try {
+            mhSetPreviewWindowVisible.invoke(visible ? 1 : 0);
+        } catch (Throwable ignored) {
+        }
+    }
+
+    public static boolean isPreviewWindowVisible() {
+        if (!isLoaded) return false;
+        try {
+            return ((int) mhIsPreviewWindowVisible.invoke()) != 0;
+        } catch (Throwable ignored) {
+            return false;
+        }
+    }
+
     public static void clearMacros() {
         if (!isLoaded) return;
         try {
@@ -339,7 +419,9 @@ public class TouchBarBridge {
     public static void showLiveActivity(String activityId, String title, String subtitle,
                                         int titleColorArgb, int subtitleColorArgb,
                                         int bgColorArgb, int flashColorArgb,
-                                        int flashCount, boolean dismissible, byte[] iconPngBytes) {
+                                        int flashCount, boolean dismissible, boolean minimizable,
+                                        float progress, int progressStyle, int progressColorArgb,
+                                        byte[] iconPngBytes) {
         if (!isLoaded) return;
         try (Arena arena = Arena.ofConfined()) {
             MemorySegment idStr = arena.allocateFrom(activityId != null ? activityId : "");
@@ -353,7 +435,8 @@ public class TouchBarBridge {
                 iconLen = iconPngBytes.length;
             }
             mhShowLiveActivity.invoke(idStr, ttlStr, subStr, titleColorArgb, subtitleColorArgb,
-                    bgColorArgb, flashColorArgb, flashCount, dismissible ? 1 : 0, iconSeg, iconLen);
+                    bgColorArgb, flashColorArgb, flashCount, dismissible ? 1 : 0, minimizable ? 1 : 0,
+                    progress, progressStyle, progressColorArgb, iconSeg, iconLen);
         } catch (Throwable ignored) {
         }
     }
@@ -362,6 +445,95 @@ public class TouchBarBridge {
         if (!isLoaded) return;
         try {
             mhHideLiveActivity.invoke();
+        } catch (Throwable ignored) {
+        }
+    }
+
+    public static void clearMinimizedActivities() {
+        if (!isLoaded) return;
+        try {
+            mhClearMinimizedActivities.invoke();
+        } catch (Throwable ignored) {
+        }
+    }
+
+    public static void addMinimizedActivity(String activityId, String compactLabel, int bgColorArgb,
+                                            int accentColorArgb, float progress, int progressStyle,
+                                            int progressColorArgb, byte[] iconPngBytes) {
+        if (!isLoaded) return;
+        try (Arena arena = Arena.ofConfined()) {
+            MemorySegment idStr = arena.allocateFrom(activityId != null ? activityId : "");
+            MemorySegment lblStr = arena.allocateFrom(compactLabel != null ? compactLabel : "");
+            MemorySegment iconSeg = MemorySegment.NULL;
+            int iconLen = 0;
+            if (iconPngBytes != null && iconPngBytes.length > 0) {
+                iconSeg = arena.allocate(iconPngBytes.length);
+                MemorySegment.copy(iconPngBytes, 0, iconSeg, ValueLayout.JAVA_BYTE, 0, iconPngBytes.length);
+                iconLen = iconPngBytes.length;
+            }
+            mhAddMinimizedActivity.invoke(idStr, lblStr, bgColorArgb, accentColorArgb,
+                    progress, progressStyle, progressColorArgb, iconSeg, iconLen);
+        } catch (Throwable ignored) {
+        }
+    }
+
+    public static void commitMinimizedActivities() {
+        if (!isLoaded) return;
+        try {
+            mhCommitMinimizedActivities.invoke();
+        } catch (Throwable ignored) {
+        }
+    }
+
+    public static void updateLiveActivityProgress(String activityId, float progress, String compactLabel) {
+        if (!isLoaded) return;
+        try (Arena arena = Arena.ofConfined()) {
+            MemorySegment idStr = arena.allocateFrom(activityId != null ? activityId : "");
+            MemorySegment lblStr = arena.allocateFrom(compactLabel != null ? compactLabel : "");
+            mhUpdateLiveActivityProgress.invoke(idStr, progress, lblStr);
+        } catch (Throwable ignored) {
+        }
+    }
+
+    public static void registerPluginButton(String identifier, String label, String controlId,
+                                            boolean iconOnly, int bgColorArgb, int activeColorArgb,
+                                            boolean toggleActive, float progress, int progressColorArgb,
+                                            byte[] pngBytes) {
+        if (!isLoaded) return;
+        try (Arena arena = Arena.ofConfined()) {
+            MemorySegment idStr = arena.allocateFrom(identifier != null ? identifier : "");
+            MemorySegment lblStr = arena.allocateFrom(label != null ? label : "");
+            MemorySegment ctrlStr = arena.allocateFrom(controlId != null ? controlId : "");
+            MemorySegment iconSeg = MemorySegment.NULL;
+            int iconLen = 0;
+            if (pngBytes != null && pngBytes.length > 0) {
+                iconSeg = arena.allocate(pngBytes.length);
+                MemorySegment.copy(pngBytes, 0, iconSeg, ValueLayout.JAVA_BYTE, 0, pngBytes.length);
+                iconLen = pngBytes.length;
+            }
+            mhRegisterPluginButton.invoke(idStr, lblStr, ctrlStr, iconOnly ? 1 : 0, bgColorArgb, activeColorArgb,
+                    toggleActive ? 1 : 0, progress, progressColorArgb, iconSeg, iconLen);
+        } catch (Throwable ignored) {
+        }
+    }
+
+    public static void registerPluginHoldButton(String identifier, String label, String controlId, int bgColorArgb) {
+        if (!isLoaded) return;
+        try (Arena arena = Arena.ofConfined()) {
+            MemorySegment idStr = arena.allocateFrom(identifier != null ? identifier : "");
+            MemorySegment lblStr = arena.allocateFrom(label != null ? label : "");
+            MemorySegment ctrlStr = arena.allocateFrom(controlId != null ? controlId : "");
+            mhRegisterPluginHoldButton.invoke(idStr, lblStr, ctrlStr, bgColorArgb);
+        } catch (Throwable ignored) {
+        }
+    }
+
+    public static void updatePluginButton(String identifier, String label, boolean toggleActive, float progress) {
+        if (!isLoaded) return;
+        try (Arena arena = Arena.ofConfined()) {
+            MemorySegment idStr = arena.allocateFrom(identifier != null ? identifier : "");
+            MemorySegment lblStr = arena.allocateFrom(label != null ? label : "");
+            mhUpdatePluginButton.invoke(idStr, lblStr, toggleActive ? 1 : 0, progress);
         } catch (Throwable ignored) {
         }
     }

@@ -1,7 +1,7 @@
 package com.timi2506.minecrafttouchbar.api;
 
-import com.timi2506.minecrafttouchbar.client.liveactivity.PngEncoder;
 import com.timi2506.minecrafttouchbar.client.compat.McCompat;
+import com.timi2506.minecrafttouchbar.client.liveactivity.PngEncoder;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.item.Item;
@@ -13,7 +13,8 @@ import java.util.Collections;
 import java.util.List;
 
 /**
- * Immutable specification for a full-width Touch Bar Live Activity banner/dialogue.
+ * Immutable specification for a Touch Bar Live Activity (supports both full-width expanded
+ * banners and compact Apple-style minimized pills in the reserved right-hand Touch Bar tray).
  */
 public class TouchBarLiveActivity {
     private final String id;
@@ -26,6 +27,14 @@ public class TouchBarLiveActivity {
     private final int flashColor;
     private final int flashCount;
     private final boolean dismissible;
+    private final boolean minimizable;
+    private final boolean startMinimized;
+    private final String compactLabel;
+    private final byte[] compactIconPng;
+    private final float progress;
+    private final LiveActivityProgressStyle progressStyle;
+    private final int progressColor;
+    private final boolean autoCountdownProgress;
     private final byte[] iconPng;
     private final ItemStack previewItem;
     private final int[] previewFace8x8;
@@ -45,6 +54,19 @@ public class TouchBarLiveActivity {
         this.flashColor = builder.flashColor;
         this.flashCount = builder.flashCount;
         this.dismissible = builder.dismissible;
+        this.minimizable = builder.minimizable;
+        this.startMinimized = builder.startMinimized;
+        this.compactLabel = builder.compactLabel;
+        this.compactIconPng = builder.compactIconPng != null ? builder.compactIconPng : builder.iconPng;
+        this.progress = builder.progress;
+        this.autoCountdownProgress = builder.autoCountdownProgress;
+        if (builder.progressStyle == LiveActivityProgressStyle.NONE
+                && (builder.progress >= 0.0f || builder.autoCountdownProgress)) {
+            this.progressStyle = LiveActivityProgressStyle.RING;
+        } else {
+            this.progressStyle = builder.progressStyle;
+        }
+        this.progressColor = builder.progressColor != 0 ? builder.progressColor : builder.titleColor;
         this.iconPng = builder.iconPng;
         this.previewItem = builder.previewItem;
         this.previewFace8x8 = builder.previewFace8x8;
@@ -94,6 +116,38 @@ public class TouchBarLiveActivity {
         return dismissible;
     }
 
+    public boolean isMinimizable() {
+        return minimizable;
+    }
+
+    public boolean isStartMinimized() {
+        return startMinimized;
+    }
+
+    public String getCompactLabel() {
+        return compactLabel;
+    }
+
+    public byte[] getCompactIconPng() {
+        return compactIconPng != null ? compactIconPng : iconPng;
+    }
+
+    public float getProgress() {
+        return progress;
+    }
+
+    public LiveActivityProgressStyle getProgressStyle() {
+        return progressStyle;
+    }
+
+    public int getProgressColor() {
+        return progressColor;
+    }
+
+    public boolean isAutoCountdownProgress() {
+        return autoCountdownProgress;
+    }
+
     public byte[] getIconPng() {
         return iconPng;
     }
@@ -122,6 +176,35 @@ public class TouchBarLiveActivity {
         return onDismiss;
     }
 
+    public TouchBarLiveActivity withProgressUpdate(float newProgress, String newCompactLabel, String newSubtitle) {
+        Builder b = builder(this.id)
+                .pluginId(this.pluginId)
+                .title(this.title)
+                .subtitle(newSubtitle != null ? newSubtitle : this.subtitle)
+                .titleColor(this.titleColor)
+                .subtitleColor(this.subtitleColor)
+                .backgroundColor(this.backgroundColor)
+                .flashColor(this.flashColor)
+                .flashCount(this.flashCount)
+                .dismissible(this.dismissible)
+                .minimizable(this.minimizable)
+                .startMinimized(this.startMinimized)
+                .compactLabel(newCompactLabel != null ? newCompactLabel : this.compactLabel)
+                .progress(newProgress)
+                .progressStyle(this.progressStyle)
+                .progressColor(this.progressColor)
+                .autoCountdownProgress(this.autoCountdownProgress)
+                .iconPng(this.iconPng)
+                .durationMs(this.durationMs)
+                .priority(this.priority)
+                .onDismiss(this.onDismiss);
+        b.compactIconPng = this.compactIconPng;
+        b.previewItem = this.previewItem;
+        b.previewFace8x8 = this.previewFace8x8;
+        b.buttons.addAll(this.buttons);
+        return b.build();
+    }
+
     public static Builder builder(String id) {
         return new Builder(id);
     }
@@ -137,6 +220,14 @@ public class TouchBarLiveActivity {
         private int flashColor = 0xFF555555;
         private int flashCount = 0;
         private boolean dismissible = false;
+        private boolean minimizable = false;
+        private boolean startMinimized = false;
+        private String compactLabel = "";
+        private byte[] compactIconPng = null;
+        private float progress = -1.0f;
+        private LiveActivityProgressStyle progressStyle = LiveActivityProgressStyle.NONE;
+        private int progressColor = 0;
+        private boolean autoCountdownProgress = false;
         private byte[] iconPng = null;
         private ItemStack previewItem = ItemStack.EMPTY;
         private int[] previewFace8x8 = null;
@@ -191,6 +282,70 @@ public class TouchBarLiveActivity {
 
         public Builder dismissible(boolean dismissible) {
             this.dismissible = dismissible;
+            return this;
+        }
+
+        public Builder minimizable(boolean minimizable) {
+            this.minimizable = minimizable;
+            return this;
+        }
+
+        public Builder startMinimized(boolean startMinimized) {
+            this.startMinimized = startMinimized;
+            if (startMinimized) {
+                this.minimizable = true;
+            }
+            return this;
+        }
+
+        public Builder compactLabel(String compactLabel) {
+            this.compactLabel = compactLabel != null ? compactLabel : "";
+            return this;
+        }
+
+        public Builder compactIconPng(byte[] pngBytes) {
+            this.compactIconPng = pngBytes;
+            return this;
+        }
+
+        public Builder compactIconItem(String itemId) {
+            this.compactIconPng = TouchBarIcons.fromItemId(itemId);
+            return this;
+        }
+
+        public Builder compactIconItemStack(ItemStack stack) {
+            if (stack != null && !stack.isEmpty()) {
+                this.compactIconPng = TouchBarIcons.fromItemStack(stack);
+            }
+            return this;
+        }
+
+        public Builder compactIconPlayerHead(String playerName) {
+            int[] face = TouchBarIcons.extractPlayerFace8x8(playerName);
+            this.compactIconPng = PngEncoder.scaleAndEncodeArgb(8, 8, face, 2);
+            return this;
+        }
+
+        /**
+         * Progress fraction in [0.0, 1.0]. Pass &lt; 0 to hide the progress indicator.
+         */
+        public Builder progress(float progress) {
+            this.progress = progress < 0.0f ? -1.0f : Math.max(0.0f, Math.min(1.0f, progress));
+            return this;
+        }
+
+        public Builder progressStyle(LiveActivityProgressStyle style) {
+            this.progressStyle = style != null ? style : LiveActivityProgressStyle.NONE;
+            return this;
+        }
+
+        public Builder progressColor(int argbColor) {
+            this.progressColor = argbColor;
+            return this;
+        }
+
+        public Builder autoCountdownProgress(boolean autoCountdown) {
+            this.autoCountdownProgress = autoCountdown;
             return this;
         }
 

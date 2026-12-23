@@ -2,6 +2,7 @@ package com.timi2506.minecrafttouchbar.client.liveactivity.plugins;
 
 import com.timi2506.minecrafttouchbar.api.LiveActivityButton;
 import com.timi2506.minecrafttouchbar.api.LiveActivityPriority;
+import com.timi2506.minecrafttouchbar.api.LiveActivityProgressStyle;
 import com.timi2506.minecrafttouchbar.api.MinecraftTouchBarPlugin;
 import com.timi2506.minecrafttouchbar.api.TouchBarAPI;
 import com.timi2506.minecrafttouchbar.api.TouchBarLiveActivity;
@@ -361,6 +362,10 @@ public class TpaRequestPlugin implements MinecraftTouchBarPlugin {
                 .flashColor(0xFF555555)
                 .flashCount(0)
                 .dismissible(true)
+                .minimizable(true)
+                .autoCountdownProgress(true)
+                .progressStyle(LiveActivityProgressStyle.RING)
+                .progressColor(req.tpaHere ? 0xFFFF55FF : 0xFF55FFFF)
                 .iconPlayerHead(req.sender)
                 .addButton(LiveActivityButton.builder("accept", acceptLabel)
                         .backgroundColor(0xFF1E6B24)
@@ -402,6 +407,10 @@ public class TpaRequestPlugin implements MinecraftTouchBarPlugin {
                 .flashColor(0xFF555555)
                 .flashCount(0)
                 .dismissible(true)
+                .minimizable(true)
+                .autoCountdownProgress(true)
+                .progressStyle(LiveActivityProgressStyle.RING)
+                .progressColor(tpaHere ? 0xFFFF55FF : 0xFF55FFFF)
                 .iconPlayerHead(sender)
                 .addButton(LiveActivityButton.builder("accept", "✔ Ja")
                         .backgroundColor(0xFF1E6B24)

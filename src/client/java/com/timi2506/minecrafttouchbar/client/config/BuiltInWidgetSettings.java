@@ -1,0 +1,170 @@
+package com.timi2506.minecrafttouchbar.client.config;
+
+import com.timi2506.minecrafttouchbar.api.TouchBarControlOption;
+import com.timi2506.minecrafttouchbar.client.compat.McCompat;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+
+import java.util.List;
+
+/**
+ * Per-item configuration definitions for built-in Touch Bar widgets.
+ */
+public final class BuiltInWidgetSettings {
+    private static final List<TouchBarControlOption> HOTBAR_OPTIONS = List.of(
+            TouchBarControlOption.toggle(
+                    "showEmptySlots",
+                    "Show Empty Hotbar Slots",
+                    "Render all 9 hotbar slots even when empty",
+                    false
+            ),
+            TouchBarControlOption.toggle(
+                    "showItemCounts",
+                    "Show Item Counts",
+                    "Display stack count numbers on hotbar slots",
+                    true
+            )
+    );
+
+    private static final List<TouchBarControlOption> STATS_OPTIONS = List.of(
+            TouchBarControlOption.toggle(
+                    "showHealth",
+                    "Show Health",
+                    "Display heart icon and current health points",
+                    true
+            ),
+            TouchBarControlOption.toggle(
+                    "showFood",
+                    "Show Hunger",
+                    "Display food icon and saturation/hunger level",
+                    true
+            ),
+            TouchBarControlOption.toggle(
+                    "showArmor",
+                    "Show Armor",
+                    "Display armor icon and defense points when wearing armor",
+                    true
+            )
+    );
+
+    private static final List<TouchBarControlOption> PERSPECTIVE_OPTIONS = List.of(
+            TouchBarControlOption.toggle(
+                    "iconOnly",
+                    "Icon Only",
+                    "Show only the spyglass icon without 1st/3rd/Front text",
+                    false
+            )
+    );
+
+    private static final List<TouchBarControlOption> CHAT_OPTIONS = List.of(
+            TouchBarControlOption.toggle(
+                    "iconOnly",
+                    "Icon Only",
+                    "Show only the chat icon without a text label",
+                    false
+            ),
+            TouchBarControlOption.text(
+                    "label",
+                    "Button Label",
+                    "Custom text shown next to the chat icon",
+                    "Chat"
+            )
+    );
+
+    private BuiltInWidgetSettings() {
+    }
+
+    public static boolean hasSettings(String widgetId) {
+        return !getOptions(widgetId).isEmpty();
+    }
+
+    public static List<TouchBarControlOption> getOptions(String widgetId) {
+        if (widgetId == null) return List.of();
+        return switch (widgetId.toLowerCase()) {
+            case "hotbar" -> HOTBAR_OPTIONS;
+            case "stats" -> STATS_OPTIONS;
+            case "perspective" -> PERSPECTIVE_OPTIONS;
+            case "chat" -> CHAT_OPTIONS;
+            default -> List.of();
+        };
+    }
+
+    public static String getTitle(String widgetId) {
+        if (widgetId == null) return "Widget Settings";
+        return switch (widgetId.toLowerCase()) {
+            case "hotbar" -> "Hotbar Settings";
+            case "stats" -> "Status HUD Settings";
+            case "perspective" -> "Perspective Settings";
+            case "chat" -> "Chat Button Settings";
+            default -> "Widget Settings";
+        };
+    }
+
+    public static ItemStack getPreviewIcon(String widgetId) {
+        if (widgetId == null) return ItemStack.EMPTY;
+        return switch (widgetId.toLowerCase()) {
+            case "hotbar" -> McCompat.createItemStack(Items.CRAFTING_TABLE);
+            case "stats" -> McCompat.createItemStack(Items.GOLDEN_APPLE);
+            case "perspective" -> McCompat.createItemStack(Items.SPYGLASS);
+            case "chat" -> McCompat.createItemStack(Items.WRITABLE_BOOK);
+            default -> ItemStack.EMPTY;
+        };
+    }
+
+    public static Object getValue(String widgetId, TouchBarControlOption opt) {
+        ModConfig cfg = ModConfig.get();
+        if (widgetId == null || opt == null) return null;
+        String w = widgetId.toLowerCase();
+        String k = opt.getKey();
+        return switch (w) {
+            case "hotbar" -> switch (k) {
+                case "showEmptySlots" -> cfg.showEmptyHotbarSlots;
+                case "showItemCounts" -> cfg.hotbarShowItemCounts;
+                default -> opt.getDefaultBoolean();
+            };
+            case "stats" -> switch (k) {
+                case "showHealth" -> cfg.statsShowHealth;
+                case "showFood" -> cfg.statsShowFood;
+                case "showArmor" -> cfg.statsShowArmor;
+                default -> opt.getDefaultBoolean();
+            };
+            case "perspective" -> switch (k) {
+                case "iconOnly" -> cfg.perspectiveIconOnly;
+                default -> opt.getDefaultBoolean();
+            };
+            case "chat" -> switch (k) {
+                case "iconOnly" -> cfg.chatIconOnly;
+                case "label" -> cfg.chatLabel != null ? cfg.chatLabel : "Chat";
+                default -> opt.getDefaultString();
+            };
+            default -> null;
+        };
+    }
+
+    public static void setValue(String widgetId, TouchBarControlOption opt, Object value) {
+        ModConfig cfg = ModConfig.get();
+        if (widgetId == null || opt == null) return;
+        String w = widgetId.toLowerCase();
+        String k = opt.getKey();
+        switch (w) {
+            case "hotbar" -> {
+                if ("showEmptySlots".equals(k)) cfg.showEmptyHotbarSlots = Boolean.TRUE.equals(value);
+                else if ("showItemCounts".equals(k)) cfg.hotbarShowItemCounts = Boolean.TRUE.equals(value);
+            }
+            case "stats" -> {
+                if ("showHealth".equals(k)) cfg.statsShowHealth = Boolean.TRUE.equals(value);
+                else if ("showFood".equals(k)) cfg.statsShowFood = Boolean.TRUE.equals(value);
+                else if ("showArmor".equals(k)) cfg.statsShowArmor = Boolean.TRUE.equals(value);
+            }
+            case "perspective" -> {
+                if ("iconOnly".equals(k)) cfg.perspectiveIconOnly = Boolean.TRUE.equals(value);
+            }
+            case "chat" -> {
+                if ("iconOnly".equals(k)) cfg.chatIconOnly = Boolean.TRUE.equals(value);
+                else if ("label".equals(k)) cfg.chatLabel = value != null ? value.toString() : "Chat";
+            }
+        }
+        cfg.save();
+        opt.notifyChange(value);
+    }
+}
