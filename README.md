@@ -1,6 +1,10 @@
-<img width="100" height="100" alt="Logo" src="https://github.com/timi2506/MinecraftTouchBar/blob/main/src/main/resources/assets/minecrafttouchbar/icon.png?raw=true" />
+<img align="left" width="80" height="80" alt="Logo" src="https://github.com/timi2506/MinecraftTouchBar/blob/main/src/main/resources/assets/minecrafttouchbar/icon.png?raw=true" />
 
 # MinecraftTouchBar
+Minecraft 26.1 – 26.4.1 · Fabric Loader 0.18.4+ · macOS 11+ (Touch Bar)
+
+<br clear="left" />
+
 A Minecraft Mod that allows using the Touch Bar on supported MacBooks to enhance your Minecraft Gameplay
 
 I created this mod since i was sick of my Touch Bar being just a black bar (or even worse: Static Function Keys) while playing Minecraft so I decided to make this mod. Be advised this mod was created using Gemini 4 Neon since I do not know Java. I have tested every feature myself on my own Mac (MacBook Pro M1 13" on macOS 27.4 + Minecraft 26.4.1 and 26.2). If you have any issues feel free to [open an issue](https://github.com/timi2506/MinecraftTouchBar/issues/new/choose)
@@ -48,7 +52,77 @@ Live Activities allow other Mods (given the Developer integrates them, more on t
 <img width="1680" height="1050" alt="image" src="https://github.com/user-attachments/assets/0f11d033-5c0e-4a39-85e2-9e645ebab1f9" />
 
 ## For Developers
+If you want your own mod to show things on the Touch Bar, you don't need any hard dependency—just implement `MinecraftTouchBarPlugin` and add the `"minecrafttouchbar"` entrypoint to your `fabric.mod.json`:
+
+```json
+{
+  "entrypoints": {
+    "minecrafttouchbar": [
+      "com.example.mymod.MyTouchBarPlugin"
+    ]
+  }
+}
+```
+
 ### Live Activities
--- TODO --
+Live Activities let your mod pop up a banner across the Touch Bar (with an item icon or player head, a title, a subtitle, an optional progress indicator, and action buttons on the right). If you set them to be minimizable, they can also shrink down into the small tray on the far right of the Touch Bar (either when the player taps the minimize arrow or automatically after a few seconds) so they stay out of the way until tapped again.
+
+```java
+TouchBarLiveActivity activity = TouchBarLiveActivity.builder("party_invite")
+        .pluginId("mymod")
+        .title("Party Invite")
+        .subtitle("From Steve")
+        .iconPlayerHead("Steve")
+        .minimizable(true)
+        .autoMinimizeAfterMs(6000)
+        .durationMs(0)
+        .addButton(LiveActivityButton.builder("accept", "")
+                .sfSymbol("checkmark")
+                .backgroundColor(0xFF1E6B24)
+                .closeOnClick(true)
+                .onClick(() -> TouchBarAPI.sendPlayerCommand("/party accept Steve"))
+                .build())
+        .addButton(LiveActivityButton.builder("deny", "")
+                .sfSymbol("xmark")
+                .backgroundColor(0xFF7A1C1C)
+                .closeOnClick(true)
+                .onClick(() -> TouchBarAPI.sendPlayerCommand("/party deny Steve"))
+                .build())
+        .build();
+
+TouchBarAPI.showLiveActivity(activity);
+```
+
+You can also update progress on the fly with `TouchBarAPI.updateLiveActivityProgress(...)`, or minimize, expand, and dismiss activities with `minimizeLiveActivity(...)`, `expandLiveActivity(...)`, and `dismissLiveActivity(...)`. For all options (like progress rings, custom PNG icons, and priority levels), check out [LIVE_ACTIVITIES_GUIDE.md](LIVE_ACTIVITIES_GUIDE.md).
+
 ### Actions
--- TODO --
+Other mods can also register their own Touch Bar buttons, toggles, hold-to-activate keys, and live status badges (like coordinates or FPS). Everything you register automatically shows up under your mod's own tab in the Touch Bar settings sidebar (with your mod's icon), and if you attach settings options to an item, players get a settings cog right on that item. You can even bundle multiple controls into a one-click preset sub-menu.
+
+```java
+@Override
+public void onInitializeTouchBar(TouchBarAPI api) {
+    TouchBarAPI.registerControl(
+            TouchBarControl.builder("fullbright")
+                    .pluginId(getPluginId())
+                    .label("Fullbright")
+                    .kind(TouchBarControlKind.TOGGLE)
+                    .iconItem("minecraft:glowstone_dust")
+                    .stateSupplier(() -> MyModConfig.fullbright)
+                    .onToggle(enabled -> MyModConfig.fullbright = enabled)
+                    .addOption(TouchBarControlOption.toggle(
+                            "smooth", "Smooth Transition", "Fade brightness smoothly", true
+                    ))
+                    .build()
+    );
+
+    // Optional: bundle controls into a 1-click sub-menu in the config screen
+    TouchBarAPI.registerPresetMenu(
+            getPluginId(),
+            "My Mod",
+            "minecraft:nether_star",
+            List.of("plugin:fullbright")
+    );
+}
+```
+
+For the full list of builder options, holdable keys, live badges, and custom config screens, check out [PLUGIN_CONTROLS_GUIDE.md](PLUGIN_CONTROLS_GUIDE.md).

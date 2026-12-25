@@ -314,7 +314,7 @@ public class ItemPickerScreen extends TouchBarScreen {
     @Override
     public void onClose() {
         if (this.minecraft != null) {
-            this.minecraft.gui.setScreen(this.parent);
+            McCompat.setScreen(this.minecraft, this.parent);
         }
     }
 }

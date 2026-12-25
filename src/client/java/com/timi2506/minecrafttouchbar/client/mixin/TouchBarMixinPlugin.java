@@ -10,11 +10,11 @@ import java.util.List;
 import java.util.Set;
 
 /**
- * Selects the matching InputConstants mixin depending on whether Minecraft uses
- * InputConstants.isKeyDown(Window, int) (26.2) or InputConstants.isKeyDown(int) (26.3+).
+ * Selects the matching InputConstants and HUD mixins across Minecraft 26.1, 26.2-26.3, and 26.4+.
  */
 public class TouchBarMixinPlugin implements IMixinConfigPlugin {
     private Boolean hasModernIsKeyDown;
+    private Boolean hasHudClass;
     private Boolean hasModernHudHotbar;
 
     private boolean isModernInputConstants() {
@@ -39,24 +39,41 @@ public class TouchBarMixinPlugin implements IMixinConfigPlugin {
         return found;
     }
 
-    private boolean isModernHudHotbar() {
-        if (this.hasModernHudHotbar != null) {
-            return this.hasModernHudHotbar;
+    private boolean hasHudClass() {
+        if (this.hasHudClass != null) {
+            return this.hasHudClass;
         }
         boolean found = false;
         try {
             ClassNode node = MixinService.getService().getBytecodeProvider()
                     .getClassNode("net/minecraft/client/gui/Hud");
-            if (node != null && node.methods != null) {
-                for (MethodNode m : node.methods) {
-                    if ("extractItemHotbar".equals(m.name)
-                            && "(Lnet/minecraft/client/gui/GuiGraphicsExtractor;)V".equals(m.desc)) {
-                        found = true;
-                        break;
+            found = (node != null);
+        } catch (Throwable ignored) {
+        }
+        this.hasHudClass = found;
+        return found;
+    }
+
+    private boolean isModernHudHotbar() {
+        if (this.hasModernHudHotbar != null) {
+            return this.hasModernHudHotbar;
+        }
+        boolean found = false;
+        if (hasHudClass()) {
+            try {
+                ClassNode node = MixinService.getService().getBytecodeProvider()
+                        .getClassNode("net/minecraft/client/gui/Hud");
+                if (node != null && node.methods != null) {
+                    for (MethodNode m : node.methods) {
+                        if ("extractItemHotbar".equals(m.name)
+                                && "(Lnet/minecraft/client/gui/GuiGraphicsExtractor;)V".equals(m.desc)) {
+                            found = true;
+                            break;
+                        }
                     }
                 }
+            } catch (Throwable ignored) {
             }
-        } catch (Throwable ignored) {
         }
         this.hasModernHudHotbar = found;
         return found;
@@ -79,11 +96,17 @@ public class TouchBarMixinPlugin implements IMixinConfigPlugin {
         if (mixinClassName.endsWith(".InputConstantsLegacyMixin")) {
             return !isModernInputConstants();
         }
+        if (mixinClassName.endsWith(".GuiHudLegacy261Mixin")) {
+            return !hasHudClass();
+        }
+        if (mixinClassName.endsWith(".HudStatusMixin")) {
+            return hasHudClass();
+        }
         if (mixinClassName.endsWith(".HudHotbarModernMixin")) {
-            return isModernHudHotbar();
+            return hasHudClass() && isModernHudHotbar();
         }
         if (mixinClassName.endsWith(".HudHotbarLegacyMixin")) {
-            return !isModernHudHotbar();
+            return hasHudClass() && !isModernHudHotbar();
         }
         return true;
     }

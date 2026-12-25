@@ -6,7 +6,9 @@ import com.mojang.blaze3d.platform.Window;
 import net.minecraft.advancements.AdvancementType;
 import net.minecraft.advancements.DisplayInfo;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.Gui;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.core.Holder;
@@ -26,7 +28,7 @@ import java.lang.reflect.Field;
 import java.lang.reflect.Method;
 
 /**
- * Runtime compatibility helpers bridging API differences across Minecraft 26.2, 26.3, and 26.4/26.4.1.
+ * Runtime compatibility helpers bridging API differences across Minecraft 26.1, 26.2, 26.3, and 26.4/26.4.1.
  */
 public final class McCompat {
     private static final Method IS_KEY_DOWN_MODERN;
@@ -46,6 +48,11 @@ public final class McCompat {
 
     private static final Method TEXTURE_MANAGER_GET;
     private static final Method HOLDER_ARE_COMPONENTS_BOUND;
+
+    private static final Method GUI_GET_SCREEN;
+    private static final Method GUI_SET_SCREEN;
+    private static final Field MC_SCREEN_FIELD;
+    private static final Method MC_SET_SCREEN;
 
     public static final int MOUSE_BUTTON_LEFT = inputConstant("MOUSE_BUTTON_LEFT", 0);
     public static final int ACTION_PRESS = inputConstant("PRESS", 1);
@@ -111,6 +118,28 @@ public final class McCompat {
         }
         TEXTURE_MANAGER_GET = texGet;
         HOLDER_ARE_COMPONENTS_BOUND = findMethod(Holder.Reference.class, "areComponentsBound");
+
+        GUI_GET_SCREEN = findMethod(Gui.class, "screen");
+        Method guiSetScreen = null;
+        try {
+            guiSetScreen = Gui.class.getMethod("setScreen", Screen.class);
+        } catch (Throwable ignored) {
+        }
+        GUI_SET_SCREEN = guiSetScreen;
+
+        Field mcScreenField = null;
+        try {
+            mcScreenField = Minecraft.class.getField("screen");
+        } catch (Throwable ignored) {
+        }
+        MC_SCREEN_FIELD = mcScreenField;
+
+        Method mcSetScreen = null;
+        try {
+            mcSetScreen = Minecraft.class.getMethod("setScreen", Screen.class);
+        } catch (Throwable ignored) {
+        }
+        MC_SET_SCREEN = mcSetScreen;
     }
 
     private McCompat() {
@@ -328,6 +357,39 @@ public final class McCompat {
 
     public static boolean isEnterKey(KeyEvent event) {
         return event != null && (event.key() == KEY_RETURN || event.key() == KEY_NUMPADENTER);
+    }
+
+    public static Screen getScreen(Minecraft mc) {
+        if (mc == null) {
+            return null;
+        }
+        try {
+            if (GUI_GET_SCREEN != null && mc.gui != null) {
+                return (Screen) GUI_GET_SCREEN.invoke(mc.gui);
+            }
+            if (MC_SCREEN_FIELD != null) {
+                return (Screen) MC_SCREEN_FIELD.get(mc);
+            }
+        } catch (Throwable ignored) {
+        }
+        return null;
+    }
+
+    public static void setScreen(Minecraft mc, Screen screen) {
+        if (mc == null) {
+            return;
+        }
+        try {
+            if (GUI_SET_SCREEN != null && mc.gui != null) {
+                GUI_SET_SCREEN.invoke(mc.gui, screen);
+                return;
+            }
+            if (MC_SET_SCREEN != null) {
+                MC_SET_SCREEN.invoke(mc, screen);
+            }
+        } catch (Throwable t) {
+            throw new RuntimeException("Failed to set screen", t);
+        }
     }
 
     public static int resolveScancode(int keyCode) {

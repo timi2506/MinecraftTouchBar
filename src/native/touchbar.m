@@ -286,10 +286,14 @@ static void drawProgressIndicator(NSRect rect, float progress, int style, NSColo
     _icon = icon;
     if (icon && icon.isTemplate) {
         self.image = icon;
-        self.contentTintColor = [NSColor whiteColor];
+        if (@available(macOS 10.14, *)) {
+            self.contentTintColor = [NSColor whiteColor];
+        }
     } else {
         self.image = crispTouchBarIcon(icon, 18.0);
-        self.contentTintColor = nil;
+        if (@available(macOS 10.14, *)) {
+            self.contentTintColor = nil;
+        }
     }
     [self updateNativeAppearance];
 }
@@ -1744,7 +1748,11 @@ static volatile int s_previewWindowVisible = 0;
                                                   backing:NSBackingStoreBuffered
                                                     defer:NO];
     panel.title = @"Touch Bar Preview";
-    panel.appearance = [NSAppearance appearanceNamed:NSAppearanceNameDarkAqua];
+    if (@available(macOS 10.14, *)) {
+        panel.appearance = [NSAppearance appearanceNamed:NSAppearanceNameDarkAqua];
+    } else {
+        panel.appearance = [NSAppearance appearanceNamed:NSAppearanceNameVibrantDark];
+    }
     panel.backgroundColor = [NSColor colorWithCalibratedRed:0.05 green:0.05 blue:0.06 alpha:1.0];
     panel.floatingPanel = YES;
     panel.level = NSFloatingWindowLevel;
@@ -2557,6 +2565,15 @@ void touchbar_add_live_activity_button(const char *btnId, const char *label, int
                     NSImageSymbolConfiguration *cfg = [NSImageSymbolConfiguration configurationWithPointSize:14.0 weight:NSFontWeightBold];
                     img = [base imageWithSymbolConfiguration:cfg] ?: base;
                     img.template = YES;
+                }
+            }
+            if (!img && lbl.length == 0) {
+                if ([symName isEqualToString:@"checkmark"]) {
+                    lbl = @"✓";
+                } else if ([symName isEqualToString:@"xmark"]) {
+                    lbl = @"✕";
+                } else {
+                    lbl = symName;
                 }
             }
         }

@@ -1,6 +1,6 @@
 # MinecraftTouchBar — Custom Plugin Controls Guide
 
-In addition to Live Activities, third-party mods can register **custom Touch Bar controls** (buttons, toggles, hold-to-activate keys, dynamic status badges, and 1-click preset sub-menus). Registered controls appear in the **Mod Controls** tab of the Touch Bar Config Screen, where users can drag or click `+` to place them anywhere on their main Touch Bar or inside sub-menus.
+In addition to Live Activities, third-party mods can register **custom Touch Bar controls** (buttons, toggles, hold-to-activate keys, dynamic status badges, and 1-click preset sub-menus). Registered controls appear under your mod's own entry (with your mod's icon) in the Touch Bar Config Screen sidebar, where users can drag or click `+` to place them anywhere on their main Touch Bar or inside sub-menus.
 
 Because the main Touch Bar widget area is horizontally scrollable, users can add as many custom controls as they want without running out of space.
 
@@ -20,11 +20,11 @@ Implement `MinecraftTouchBarPlugin` and register it in `fabric.mod.json` under `
 }
 ```
 
-Register your controls inside `onInitialize()`:
+Register your controls inside `onInitializeTouchBar(TouchBarAPI api)`:
 
 ```java
 @Override
-public void onInitialize() {
+public void onInitializeTouchBar(TouchBarAPI api) {
     registerMyControls();
 }
 ```
@@ -140,9 +140,9 @@ Note the widget ID format for plugin controls: `"plugin:<controlId>"` (also acce
 
 ## 5. Updating & Unregistering Controls at Runtime
 
-- `TouchBarAPI.updateControl("mymod", "coords_badge", newLabel, newIconPngBytes, isActive)` — Immediately updates a control's displayed label, custom PNG icon, and/or active state on the Touch Bar.
-- `TouchBarAPI.refreshControl("mymod", "fullbright")` — Forces an immediate re-evaluation of `labelSupplier` and `stateSupplier`.
-- `TouchBarAPI.unregisterControl("mymod", "quick_home")` — Removes a control and refreshes the Touch Bar if it was active.
+- `TouchBarAPI.updateControl(TouchBarControl updatedControl)` — Immediately replaces/updates a registered control's label, icon, or state on the Touch Bar.
+- `TouchBarAPI.refreshControl("fullbright")` — Forces an immediate re-evaluation of `labelSupplier` and `stateSupplier` for the given control ID.
+- `TouchBarAPI.unregisterControl("quick_home")` — Removes a control by ID and refreshes the Touch Bar if it was active.
 
 ---
 

@@ -5,6 +5,7 @@
 	"plugin": "com.timi2506.minecrafttouchbar.client.mixin.TouchBarMixinPlugin",
 	"client": [
 		"AdvancementToastMixin",
+		"GuiHudLegacy261Mixin",
 		"HudHotbarLegacyMixin",
 		"HudHotbarModernMixin",
 		"HudStatusMixin",

@@ -9,10 +9,6 @@ base {
 
 repositories {
 	maven {
-		name = "Shedaniel Maven"
-		url = "https://maven.shedaniel.me/"
-	}
-	maven {
 		name = "TerraformersMC"
 		url = "https://maven.terraformersmc.com/releases/"
 	}
@@ -37,11 +33,6 @@ dependencies {
 	// Fabric API. This is technically optional, but you probably want it anyway.
 	implementation "net.fabricmc.fabric-api:fabric-api:${project.fabric_api_version}"
 
-	// Cloth Config API
-	implementation("me.shedaniel.cloth:cloth-config-fabric:${project.cloth_config_version}") {
-		exclude(group: "net.fabricmc.fabric-api")
-	}
-
 	// Mod Menu
 	implementation("com.terraformersmc:modmenu:${project.modmenu_version}")
 
@@ -54,18 +45,24 @@ def nativeOutputDir = layout.buildDirectory.dir("generated/natives")
 def compileNativeTouchBar = tasks.register('compileNativeTouchBar', Exec) {
 	def srcFile = file("src/native/touchbar.m")
 	def outFile = nativeOutputDir.map { it.file("assets/minecrafttouchbar/natives/libminecrafttouchbar.dylib") }
+	def arm64File = nativeOutputDir.map { it.file("tmp/libminecrafttouchbar-arm64.dylib") }
+	def x86File = nativeOutputDir.map { it.file("tmp/libminecrafttouchbar-x86_64.dylib") }
 
 	inputs.file srcFile
 	outputs.file outFile
 
 	doFirst {
 		outFile.get().asFile.parentFile.mkdirs()
+		arm64File.get().asFile.parentFile.mkdirs()
 	}
 
-	commandLine 'clang', '-shared', '-fPIC', '-fobjc-arc', '-framework', 'Cocoa',
-				'-arch', 'arm64', '-arch', 'x86_64',
-				srcFile.absolutePath, '-o', outFile.get().asFile.absolutePath
-
+	commandLine 'sh', '-c', """
+		set -e
+		clang -shared -fPIC -fobjc-arc -mmacosx-version-min=11.0 -framework Cocoa -arch arm64 -Wunguarded-availability-new "${srcFile.absolutePath}" -o "${arm64File.get().asFile.absolutePath}"
+		clang -shared -fPIC -fobjc-arc -mmacosx-version-min=10.12.2 -framework Cocoa -arch x86_64 -Wunguarded-availability-new "${srcFile.absolutePath}" -o "${x86File.get().asFile.absolutePath}"
+		lipo -create "${arm64File.get().asFile.absolutePath}" "${x86File.get().asFile.absolutePath}" -output "${outFile.get().asFile.absolutePath}"
+		rm -f "${arm64File.get().asFile.absolutePath}" "${x86File.get().asFile.absolutePath}"
+	""".stripIndent()
 }
 
 

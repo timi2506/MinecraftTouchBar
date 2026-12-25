@@ -98,7 +98,7 @@ public class LiveActivitiesScreen extends TouchBarScreen {
             configScreen.syncPreviewFromManager();
         }
         if (this.minecraft != null) {
-            this.minecraft.gui.setScreen(this.parent);
+            com.timi2506.minecrafttouchbar.client.compat.McCompat.setScreen(this.minecraft, this.parent);
         }
     }
 

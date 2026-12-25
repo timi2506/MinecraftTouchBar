@@ -44,7 +44,7 @@ public class MyTouchBarPlugin implements MinecraftTouchBarPlugin {
     }
 
     @Override
-    public void onInitialize() {
+    public void onInitializeTouchBar(TouchBarAPI api) {
         // Register Fabric client events, chat listeners, or custom controls here.
     }
 }
@@ -60,21 +60,26 @@ Build a `TouchBarLiveActivity` using `TouchBarLiveActivity.builder(id)` and pass
 
 ```java
 TouchBarLiveActivity timer = TouchBarLiveActivity.builder("boss_respawn")
+        .pluginId("mymod_plugin")
         .title("Wither Respawn")
         .subtitle("30s remaining")
+        .titleColor(0xFFAA55FF)                    // Title ARGB color
+        .backgroundColor(0xFF212121)               // Banner background ARGB color
         .iconItem("minecraft:nether_star")          // Main banner icon
         .compactIconItem("minecraft:nether_star")   // Minimized pill icon (falls back to iconItem if omitted)
         .compactLabel("30s")                        // Optional short label next to icon when minimized
-        .accentColor(0xFFAA55FF)                    // ARGB accent color
         .minimizable(true)                          // Shows ▾ minimize button & allows minimizing to right tray
+        .autoMinimizeAfterMs(6000)                  // Optional: auto-minimize after 6 seconds
         .startMinimized(false)                      // true = starts directly in the right-hand minimized tray
         .progressStyle(LiveActivityProgressStyle.RING) // NONE, RING (circular), or BAR
         .progressColor(0xFF55FF55)                  // Optional progress indicator ARGB color
         .autoCountdownProgress(true)                // Smoothly counts down from 1.0 -> 0.0 over durationMs
         .durationMs(30_000L)                        // 0 = persistent until dismissed
-        .addButton(LiveActivityButton.builder("Cancel", () -> {
-            TouchBarAPI.dismissLiveActivity("boss_respawn");
-        }).color(0xFFFF5555).build())
+        .addButton(LiveActivityButton.builder("cancel", "Cancel")
+                .backgroundColor(0xFFFF5555)
+                .closeOnClick(true)
+                .onClick(() -> TouchBarAPI.dismissLiveActivity("boss_respawn"))
+                .build())
         .build();
 
 TouchBarAPI.showLiveActivity(timer);
@@ -84,20 +89,30 @@ TouchBarAPI.showLiveActivity(timer);
 
 ```java
 TouchBarLiveActivity invite = TouchBarLiveActivity.builder("guild_invite")
+        .pluginId("mymod_plugin")
         .title("Guild Invite")
         .subtitle("From Steve")
+        .titleColor(0xFF55FFFF)
         .iconPlayerHead("Steve")                    // Downloads/caches player skin head asynchronously
-        .accentColor(0xFF55FFFF)
         .minimizable(true)
-        .durationMs(60_000L)
-        .autoCountdownProgress(true)
-        .progressStyle(LiveActivityProgressStyle.RING)
-        .addButton(LiveActivityButton.builder("Accept", () -> {
-            // Execute client command or action
-        }).color(0xFF55FF55).dismissOnClick(true).build())
-        .addButton(LiveActivityButton.builder("Deny", () -> {
-            // Execute deny action
-        }).color(0xFFFF5555).dismissOnClick(true).build())
+        .autoMinimizeAfterMs(6000)                  // Auto-minimize after 6s while staying persistent
+        .durationMs(0)                              // Persistent until accepted, denied, or dismissed
+        .addButton(LiveActivityButton.builder("accept", "")
+                .sfSymbol("checkmark")              // Crisp square SF Symbol button (or pass text label)
+                .backgroundColor(0xFF1E6B24)
+                .closeOnClick(true)
+                .onClick(() -> {
+                    // Execute client command or action
+                })
+                .build())
+        .addButton(LiveActivityButton.builder("deny", "")
+                .sfSymbol("xmark")
+                .backgroundColor(0xFF7A1C1C)
+                .closeOnClick(true)
+                .onClick(() -> {
+                    // Execute deny action
+                })
+                .build())
         .build();
 
 TouchBarAPI.showLiveActivity(invite);
@@ -130,15 +145,18 @@ You can drive progress either automatically via `.autoCountdownProgress(true)` +
 
 ```java
 // Manual progress (0.0f to 1.0f)
-TouchBarAPI.updateLiveActivityProgress("schematic_build", 0.65f, "65%");
+TouchBarAPI.updateLiveActivityProgress("schematic_build", 0.65f, "65%", "325 / 500 blocks placed");
 ```
 
 For richer in-place updates (changing title, subtitle, compact label, progress, or style without dismissing):
 
 ```java
-TouchBarAPI.updateLiveActivity("schematic_build", current ->
-        current.withProgressUpdate(0.85f, "85%", "425 / 500 blocks placed")
-);
+TouchBarLiveActivity current = TouchBarAPI.getExpandedLiveActivity();
+if (current != null) {
+    TouchBarAPI.updateLiveActivity(
+            current.withProgressUpdate(0.85f, "85%", "425 / 500 blocks placed")
+    );
+}
 ```
 
 ### Progress Styles (`LiveActivityProgressStyle`)
@@ -160,8 +178,7 @@ TouchBarAPI.dismissAllLiveActivities();
 ```
 
 Querying active state:
-- `TouchBarAPI.isLiveActivityActive()` — returns `true` if an expanded banner is currently displayed.
-- `TouchBarAPI.getExpandedLiveActivity()` — returns the current expanded `TouchBarLiveActivity` (or `null`).
+- `TouchBarAPI.getExpandedLiveActivity()` — returns the current expanded `TouchBarLiveActivity` (or `null` if none is expanded).
 - `TouchBarAPI.getMinimizedLiveActivities()` — returns an unmodifiable list of currently minimized `TouchBarLiveActivity` instances.
 
 ---
@@ -169,5 +186,5 @@ Querying active state:
 ## 6. Best Practices
 
 - **Keep minimized labels short** (e.g. `"30s"`, `"65%"`, `"TPA"`), or omit `.compactLabel(...)` to show just the symbol + progress ring so multiple minimized activities fit comfortably in the right tray.
-- **Always use `TouchBarAPI`** rather than internal classes under `client.*` so your mod remains compatible across Minecraft `26.2`, `26.3`, `26.4`, and `26.4.1`.
+- **Always use `TouchBarAPI`** rather than internal classes under `client.*` so your mod remains compatible across Minecraft `26.1`, `26.2`, `26.3`, `26.4`, and `26.4.1`.
 - **Honor user settings**: `TouchBarAPI.showLiveActivity(...)` automatically respects the user's global Live Activities toggle and per-plugin enable/disable setting in the Touch Bar config screen.

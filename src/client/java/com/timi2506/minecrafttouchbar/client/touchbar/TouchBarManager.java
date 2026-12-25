@@ -17,6 +17,7 @@ import com.timi2506.minecrafttouchbar.client.plugin.CustomControlRegistry;
 import net.minecraft.client.CameraType;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.ChatScreen;
+import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.debug.DebugOptionsScreen;
 import net.minecraft.client.gui.screens.debug.GameModeSwitcherScreen;
 import net.minecraft.world.item.ItemStack;
@@ -58,11 +59,12 @@ public class TouchBarManager {
         if (!TouchBarBridge.isSupported()) return;
         Minecraft mc = Minecraft.getInstance();
         if (mc == null) return;
-        if (mc.gui != null && mc.gui.screen() instanceof TouchBarConfigScreen configScreen) {
+        Screen currentScreen = McCompat.getScreen(mc);
+        if (currentScreen instanceof TouchBarConfigScreen configScreen) {
             configScreen.syncPreviewFromManager();
             return;
         }
-        if (mc.gui != null && mc.gui.screen() instanceof LiveActivitiesScreen liveScreen) {
+        if (currentScreen instanceof LiveActivitiesScreen liveScreen) {
             liveScreen.syncNormalPreviewToTouchBar();
             return;
         }
@@ -80,11 +82,12 @@ public class TouchBarManager {
     }
 
     private static boolean isInGameTouchBarContext(Minecraft mc) {
+        Screen screen = McCompat.getScreen(mc);
         return mc.level != null && mc.player != null &&
-                (mc.gui.screen() == null ||
-                 mc.gui.screen() instanceof ChatScreen ||
-                 mc.gui.screen() instanceof GameModeSwitcherScreen ||
-                 mc.gui.screen() instanceof DebugOptionsScreen ||
+                (screen == null ||
+                 screen instanceof ChatScreen ||
+                 screen instanceof GameModeSwitcherScreen ||
+                 screen instanceof DebugOptionsScreen ||
                  VirtualKeyManager.hasHeldKeys());
     }
 
@@ -422,7 +425,7 @@ public class TouchBarManager {
             if (hadPrevious) {
                 ItemTextureResolver.clearCache();
                 hudIconsLoaded = false;
-                if (mc.gui != null && mc.gui.screen() instanceof TouchBarConfigScreen configScreen) {
+                if (McCompat.getScreen(mc) instanceof TouchBarConfigScreen configScreen) {
                     configScreen.syncPreviewFromManager();
                 } else if (isInGameTouchBarContext(mc)) {
                     syncLayout();
@@ -431,7 +434,8 @@ public class TouchBarManager {
         }
 
         // Check if currently inside the configuration or live activities editor
-        boolean inConfigScreen = mc.gui != null && (mc.gui.screen() instanceof TouchBarConfigScreen || mc.gui.screen() instanceof LiveActivitiesScreen);
+        Screen activeScreen = McCompat.getScreen(mc);
+        boolean inConfigScreen = (activeScreen instanceof TouchBarConfigScreen || activeScreen instanceof LiveActivitiesScreen);
         if (inConfigScreen) {
             wasInConfigScreen = true;
             return;
@@ -647,7 +651,7 @@ public class TouchBarManager {
                     }
                 }
                 case TouchBarBridge.ACTION_CHAT -> {
-                    mc.gui.setScreen(new ChatScreen("", false));
+                    McCompat.setScreen(mc, new ChatScreen("", false));
                 }
                 case TouchBarBridge.ACTION_MENU -> {
                     if (strValue != null && !strValue.isEmpty()) {
@@ -659,7 +663,7 @@ public class TouchBarManager {
                 }
                 case TouchBarBridge.ACTION_MOD_ACTION -> {
                     if ("builtin:settings".equals(strValue)) {
-                        mc.gui.setScreen(new TouchBarConfigScreen(mc.gui.screen()));
+                        McCompat.setScreen(mc, new TouchBarConfigScreen(McCompat.getScreen(mc)));
                     } else if (strValue != null && strValue.startsWith("litematica:")) {
                         LitematicaIntegration.execute(strValue);
                     }

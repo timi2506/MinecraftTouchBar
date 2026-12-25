@@ -242,7 +242,7 @@ public class TouchBarConfigScreen extends TouchBarScreen {
         saveCurrentWidgetsToConfig();
         TouchBarManager.syncLayout();
         if (this.minecraft != null) {
-            this.minecraft.gui.setScreen(this.parent);
+            McCompat.setScreen(this.minecraft, this.parent);
         }
     }
 
@@ -2700,7 +2700,7 @@ public class TouchBarConfigScreen extends TouchBarScreen {
         // Icon picker row
         if (TouchBarUi.hit(mouseX, mouseY, mx + 14, my + 130, fieldW, 22)) {
             if (this.minecraft != null) {
-                this.minecraft.gui.setScreen(new ItemPickerScreen(this, this.selectedMacroIcon, newId -> {
+                McCompat.setScreen(this.minecraft, new ItemPickerScreen(this, this.selectedMacroIcon, newId -> {
                     this.selectedMacroIcon = newId;
                     this.init();
                 }));
@@ -2747,7 +2747,7 @@ public class TouchBarConfigScreen extends TouchBarScreen {
 
         if (TouchBarUi.hit(mouseX, mouseY, mx + 14, my + 68, fieldW, 22)) {
             if (this.minecraft != null) {
-                this.minecraft.gui.setScreen(new ItemPickerScreen(this, this.selectedMenuIcon, newId -> {
+                McCompat.setScreen(this.minecraft, new ItemPickerScreen(this, this.selectedMenuIcon, newId -> {
                     this.selectedMenuIcon = newId;
                     this.init();
                 }));
@@ -3221,8 +3221,8 @@ public class TouchBarConfigScreen extends TouchBarScreen {
         if (plugin == null || !plugin.hasConfig()) return;
         if (plugin.getOptions().isEmpty() && plugin.hasConfigScreen()) {
             Screen custom = plugin.createConfigScreen(this);
-            if (custom != null && this.minecraft != null && this.minecraft.gui != null) {
-                this.minecraft.gui.setScreen(custom);
+            if (custom != null && this.minecraft != null) {
+                McCompat.setScreen(this.minecraft, custom);
             }
             return;
         }
@@ -3374,8 +3374,8 @@ public class TouchBarConfigScreen extends TouchBarScreen {
             int advX = mx + 12;
             if (TouchBarUi.hit(mouseX, mouseY, advX, btnY, advW, 18)) {
                 Screen custom = this.itemSettingsCustomScreen.apply(this);
-                if (custom != null && this.minecraft != null && this.minecraft.gui != null) {
-                    this.minecraft.gui.setScreen(custom);
+                if (custom != null && this.minecraft != null) {
+                    McCompat.setScreen(this.minecraft, custom);
                 }
                 return true;
             }

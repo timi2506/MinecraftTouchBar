@@ -22,7 +22,7 @@ import java.util.regex.Pattern;
 
 /**
  * Built-in Live Activity plugin that detects incoming /tpa and /tpahere requests
- * across German servers (e.g. [BibelTp] with /ja, /nein, [JA], [NEIN], [ID: ...])
+ * across German servers (e.g. /ja, /nein, [JA], [NEIN], [ID: ...])
  * and standard English/international servers (/tpaccept, /tpdeny, /tpyes, /tpno, etc.).
  */
 public class TpaRequestPlugin implements MinecraftTouchBarPlugin {
@@ -451,7 +451,7 @@ public class TpaRequestPlugin implements MinecraftTouchBarPlugin {
         Minecraft mc = Minecraft.getInstance();
         String sender = (mc != null && mc.player != null && mc.player.getGameProfile() != null)
                 ? mc.player.getGameProfile().name()
-                : "Spebelgenenst";
+                : "Alex";
 
         boolean tpaHere = !demoToggleHere;
         String reqId = tpaHere ? "351" : "350";

@@ -169,7 +169,7 @@ public final class VirtualKeyManager {
 
         mapping.setKey(syntheticKey);
         try {
-            if ("debug:f3_f4".equals(widgetId) && mc.gui != null && mc.gui.screen() instanceof GameModeSwitcherScreen screen) {
+            if ("debug:f3_f4".equals(widgetId) && McCompat.getScreen(mc) instanceof GameModeSwitcherScreen screen) {
                 screen.keyPressed(event);
             } else {
                 ((KeyboardHandlerAccessor) mc.keyboardHandler).minecrafttouchbar$invokeHandleDebugKeys(event);
