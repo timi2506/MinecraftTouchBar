@@ -65,6 +65,8 @@ If you don't have Mod Menu or prefer commands, type /touchbar in chat to open th
 
 
 ## For Developers
+DISCLAIMER: This Part of the Readme was written by AI (the part before was written by hand), as it knows the codebase best and i don't know Java.
+
 If you want your own mod to show things on the Touch Bar, you don't need any hard dependency—just implement `MinecraftTouchBarPlugin` and add the `"minecrafttouchbar"` entrypoint to your `fabric.mod.json`:
 
 ```json
