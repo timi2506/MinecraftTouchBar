@@ -1,7 +1,7 @@
 <img align="left" width="80" height="80" alt="Logo" src="https://github.com/timi2506/MinecraftTouchBar/blob/main/src/main/resources/assets/minecrafttouchbar/icon.png?raw=true" />
 
 # MinecraftTouchBar
-Minecraft 26.1 – 26.4.1 · Fabric Loader 0.18.4+ · macOS 11+ (Touch Bar)
+Minecraft 26.1 – 26.4.1 · Fabric Loader 0.18.4+ · macOS 10.12.2+ (Touch Bar)
 
 <br clear="left" />
 
@@ -50,6 +50,19 @@ Live Activities allow other Mods (given the Developer integrates them, more on t
 <img width="1004" height="30" alt="Touch Bar Shot 2026-12-25 at 21 30 24" src="https://github.com/user-attachments/assets/d30605ed-ff89-4016-b81c-aa48f01a3ff0" />
 
 <img width="1680" height="1050" alt="image" src="https://github.com/user-attachments/assets/0f11d033-5c0e-4a39-85e2-9e645ebab1f9" />
+
+## Configuring the Touch Bar
+### 1. Mod Menu (easiest if you have Mod Menu)
+If you already have the [Mod Menu](https://modrinth.com/mod/modmenu) Mod this is the easiest, just go to the Pause Menu -> Mods -> MinecraftTouchBar
+
+<img width="1680" height="1050" alt="image" src="https://github.com/user-attachments/assets/854acf6a-7b4b-4908-a491-47d248d2c9e5" />
+
+
+### 2. Command (if you don't have Mod Menu)
+If you don't have Mod Menu or prefer commands, type /touchbar in chat to open the configuration UI.
+
+<img width="358" height="88" alt="image" src="https://github.com/user-attachments/assets/5f714559-c153-4e27-8eb3-0468d6342c1e" />
+
 
 ## For Developers
 If you want your own mod to show things on the Touch Bar, you don't need any hard dependency—just implement `MinecraftTouchBarPlugin` and add the `"minecrafttouchbar"` entrypoint to your `fabric.mod.json`:
