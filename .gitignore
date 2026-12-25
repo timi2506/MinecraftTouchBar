@@ -36,6 +36,7 @@ run/
 *.iml
 .vscode/
 local.properties
+.version
 .DS_Store
 **/.DS_Store
 *.DS_Store

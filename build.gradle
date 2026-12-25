@@ -3,6 +3,11 @@ plugins {
 	id 'maven-publish'
 }
 
+def localVersion = providers.fileContents(layout.projectDirectory.file(".version")).asText.orNull?.trim()
+if (localVersion) {
+	version = localVersion
+}
+
 base {
 	archivesName = project.archives_base_name
 }

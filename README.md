@@ -93,7 +93,7 @@ TouchBarLiveActivity activity = TouchBarLiveActivity.builder("party_invite")
 TouchBarAPI.showLiveActivity(activity);
 ```
 
-You can also update progress on the fly with `TouchBarAPI.updateLiveActivityProgress(...)`, or minimize, expand, and dismiss activities with `minimizeLiveActivity(...)`, `expandLiveActivity(...)`, and `dismissLiveActivity(...)`. For all options (like progress rings, custom PNG icons, and priority levels), check out [LIVE_ACTIVITIES_GUIDE.md](LIVE_ACTIVITIES_GUIDE.md).
+You can also update progress on the fly with `TouchBarAPI.updateLiveActivityProgress(...)`, or minimize, expand, and dismiss activities with `minimizeLiveActivity(...)`, `expandLiveActivity(...)`, and `dismissLiveActivity(...)`. For all options (like progress rings, custom PNG icons, and priority levels), check out [LIVE_ACTIVITIES_GUIDE.md](https://github.com/timi2506/MinecraftTouchBar/blob/main/LIVE_ACTIVITIES_GUIDE.md).
 
 ### Actions
 Other mods can also register their own Touch Bar buttons, toggles, hold-to-activate keys, and live status badges (like coordinates or FPS). Everything you register automatically shows up under your mod's own tab in the Touch Bar settings sidebar (with your mod's icon), and if you attach settings options to an item, players get a settings cog right on that item. You can even bundle multiple controls into a one-click preset sub-menu.
@@ -125,4 +125,4 @@ public void onInitializeTouchBar(TouchBarAPI api) {
 }
 ```
 
-For the full list of builder options, holdable keys, live badges, and custom config screens, check out [PLUGIN_CONTROLS_GUIDE.md](PLUGIN_CONTROLS_GUIDE.md).
+For the full list of builder options, holdable keys, live badges, and custom config screens, check out [PLUGIN_CONTROLS_GUIDE.md](https://github.com/timi2506/MinecraftTouchBar/blob/main/PLUGIN_CONTROLS_GUIDE.md).
