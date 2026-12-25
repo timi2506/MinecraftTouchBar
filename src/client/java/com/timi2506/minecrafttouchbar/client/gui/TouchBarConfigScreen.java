@@ -8,6 +8,7 @@ import com.timi2506.minecrafttouchbar.api.TouchBarControlOption;
 import com.timi2506.minecrafttouchbar.api.TouchBarLiveActivity;
 import com.timi2506.minecrafttouchbar.client.compat.McCompat;
 import com.timi2506.minecrafttouchbar.client.config.BuiltInWidgetSettings;
+import com.timi2506.minecrafttouchbar.client.config.LabelStyle;
 import com.timi2506.minecrafttouchbar.client.config.MacroEntry;
 import com.timi2506.minecrafttouchbar.client.config.MacroScope;
 import com.timi2506.minecrafttouchbar.client.config.MenuEntry;
@@ -50,7 +51,6 @@ public class TouchBarConfigScreen extends TouchBarScreen {
         MENUS("Menus", false),
         MACROS("Macros", false),
         DEBUG("Debug", false),
-        FN_KEYS("FN Keys", false),
         MOD("Mod", false),
         PROFILES("Profiles", true),
         SETTINGS("Settings", true);
@@ -122,7 +122,7 @@ public class TouchBarConfigScreen extends TouchBarScreen {
     private String draftMacroCommand = "/home";
     private MacroScope selectedMacroScope = MacroScope.GLOBAL;
     private String selectedMacroIcon = "";
-    private boolean selectedMacroIconOnly = false;
+    private LabelStyle selectedMacroLabelStyle = LabelStyle.ICON_TEXT;
     private EditBox macroNameInput;
     private EditBox macroCommandInput;
 
@@ -131,7 +131,7 @@ public class TouchBarConfigScreen extends TouchBarScreen {
     private MenuEntry editingMenu = null;
     private String draftMenuName = "Menu";
     private String selectedMenuIcon = "minecraft:chest";
-    private boolean selectedMenuIconOnly = false;
+    private LabelStyle selectedMenuLabelStyle = LabelStyle.ICON_TEXT;
     private EditBox menuNameInput;
 
     // Unified Per-Item Settings Modal State
@@ -311,7 +311,6 @@ public class TouchBarConfigScreen extends TouchBarScreen {
         tabs.add(Tab.MENUS);
         tabs.add(Tab.MACROS);
         tabs.add(Tab.DEBUG);
-        tabs.add(Tab.FN_KEYS);
         if (this.editingMenuId == null) {
             tabs.add(Tab.PROFILES);
         }
@@ -821,11 +820,10 @@ public class TouchBarConfigScreen extends TouchBarScreen {
     private String getTabBadge(Tab tab) {
         ModConfig cfg = ModConfig.get();
         return switch (tab) {
-            case WIDGETS -> "4";
+            case WIDGETS -> "5";
             case MENUS -> String.valueOf(cfg.menus.size());
             case MACROS -> String.valueOf(cfg.macros.size());
             case DEBUG -> String.valueOf(VirtualKeyManager.getDebugActions().size());
-            case FN_KEYS -> String.valueOf(VirtualKeyManager.getFnKeyActions().size());
             case MOD -> "";
             case PROFILES -> String.valueOf(cfg.profiles.size());
             case SETTINGS -> "";
@@ -1007,7 +1005,6 @@ public class TouchBarConfigScreen extends TouchBarScreen {
             case MENUS -> renderMenusTab(extractor, l, startY, scissoredMouseX, scissoredMouseY);
             case MACROS -> renderMacrosTab(extractor, l, startY, scissoredMouseX, scissoredMouseY);
             case DEBUG -> renderDebugTab(extractor, l, startY, scissoredMouseX, scissoredMouseY);
-            case FN_KEYS -> renderFnKeysTab(extractor, l, startY, scissoredMouseX, scissoredMouseY);
             case MOD -> renderModTab(extractor, l, startY, scissoredMouseX, scissoredMouseY);
             case PROFILES -> renderProfilesTab(extractor, l, startY, scissoredMouseX, scissoredMouseY);
             case SETTINGS -> renderSettingsTab(extractor, l, startY, scissoredMouseX, scissoredMouseY);
@@ -1039,10 +1036,10 @@ public class TouchBarConfigScreen extends TouchBarScreen {
     private int renderWidgetsTab(GuiGraphicsExtractor extractor, Layout l, int y, int mouseX, int mouseY) {
         y = renderSectionHeader(extractor, l, y, "Standard Widgets", "Drag any widget onto the Touch Bar or click + to append", null, mouseX, mouseY, false);
 
-        String[] ids = {"hotbar", "stats", "perspective", "chat"};
-        String[] titles = {"Hotbar", "Status HUD", "Perspective", "Chat"};
-        String[] descs = {"9-slot item bar", "Health, food & armor", "Cycle camera view", "Open chat input"};
-        Item[] icons = {Items.CRAFTING_TABLE, Items.GOLDEN_APPLE, Items.SPYGLASS, Items.WRITABLE_BOOK};
+        String[] ids = {"hotbar", "stats", "perspective", "chat", "settings"};
+        String[] titles = {"Hotbar", "Status HUD", "Perspective", "Chat", "TouchBar Settings"};
+        String[] descs = {"9-slot item bar", "Health, food & armor", "Cycle camera view", "Open chat input", "Open Touch Bar settings"};
+        Item[] icons = {Items.CRAFTING_TABLE, Items.GOLDEN_APPLE, Items.SPYGLASS, Items.WRITABLE_BOOK, Items.COMPARATOR};
 
         int gap = 8;
         int cols = Math.max(1, (l.gridW() + gap) / (164 + gap));
@@ -1139,7 +1136,7 @@ public class TouchBarConfigScreen extends TouchBarScreen {
             extractor.text(this.font, TouchBarUi.clipText(this.font, m.name, maxTitleW), textX, cy + 7, TouchBarUi.TEXT);
 
             String meta = m.activeWidgetIds.size() + (m.activeWidgetIds.size() == 1 ? " widget" : " widgets")
-                    + " · " + (m.isIconOnly() ? "Icon only" : "Icon & text");
+                    + " · " + m.getLabelStyle().displayName();
             extractor.text(this.font, TouchBarUi.clipText(this.font, meta, cardW - 42), textX, cy + 19, TouchBarUi.TEXT_DIM);
 
             // Bottom action strip inside card
@@ -1272,45 +1269,18 @@ public class TouchBarConfigScreen extends TouchBarScreen {
             boolean addHover = TouchBarUi.hit(mouseX, mouseY, addX, addY, addSize, addSize);
             TouchBarUi.drawIconButton(extractor, this.font, addX, addY, addSize, "+", addHover, TouchBarUi.ACCENT);
 
+            int cogX = addX - addSize - 4;
+            boolean cogHover = TouchBarUi.hit(mouseX, mouseY, cogX, addY, addSize, addSize);
+            TouchBarUi.drawCogButton(extractor, cogX, addY, addSize, cogHover);
+            if (cogHover) {
+                this.pendingTooltip = "Configure " + action.displayName();
+            }
+
             int textX = cx + 27;
-            int maxTextW = Math.max(20, addX - textX - 5);
+            int maxTextW = Math.max(20, cogX - textX - 5);
             extractor.text(this.font, TouchBarUi.clipText(this.font, action.displayName(), maxTextW), textX, cy + 9, TouchBarUi.TEXT);
             extractor.text(this.font, TouchBarUi.clipText(this.font, action.touchBarLabel(), maxTextW), textX, cy + 23,
                     inBar ? TouchBarUi.GOOD : TouchBarUi.TEXT_DIM);
-        }
-
-        int rows = (int) Math.ceil(actions.size() / (double) cols);
-        return y + rows * (cardH + gap) - gap;
-    }
-
-    private int renderFnKeysTab(GuiGraphicsExtractor extractor, Layout l, int y, int mouseX, int mouseY) {
-        y = renderSectionHeader(extractor, l, y, "Function Keys", "Touch Bar F1-F12 keys support continuous press-and-hold", "+ Add as Menu", mouseX, mouseY, false);
-
-        List<VirtualKeyManager.FnKeyAction> actions = VirtualKeyManager.getFnKeyActions();
-        int gap = 8;
-        int cols = Math.max(1, (l.gridW() + gap) / (92 + gap));
-        int cardW = (l.gridW() - gap * (cols - 1)) / cols;
-        int cardH = 38;
-
-        for (int i = 0; i < actions.size(); i++) {
-            VirtualKeyManager.FnKeyAction action = actions.get(i);
-            int col = i % cols;
-            int row = i / cols;
-            int cx = l.contentX() + col * (cardW + gap);
-            int cy = y + row * (cardH + gap);
-
-            boolean inBar = this.activeWidgets.contains(action.widgetId());
-            boolean hovered = TouchBarUi.hit(mouseX, mouseY, cx, cy, cardW, cardH);
-            TouchBarUi.drawCard(extractor, cx, cy, cardW, cardH, hovered, inBar);
-
-            int addSize = 18;
-            int addX = cx + cardW - addSize - 7;
-            int addY = cy + (cardH - addSize) / 2;
-            boolean addHover = TouchBarUi.hit(mouseX, mouseY, addX, addY, addSize, addSize);
-            TouchBarUi.drawIconButton(extractor, this.font, addX, addY, addSize, "+", addHover, TouchBarUi.ACCENT);
-
-            extractor.text(this.font, action.label(), cx + 10, cy + 8, TouchBarUi.TEXT);
-            extractor.text(this.font, inBar ? "In Bar" : "Hold", cx + 10, cy + 21, inBar ? TouchBarUi.GOOD : TouchBarUi.TEXT_DIM);
         }
 
         int rows = (int) Math.ceil(actions.size() / (double) cols);
@@ -1345,8 +1315,15 @@ public class TouchBarConfigScreen extends TouchBarScreen {
             boolean addHover = TouchBarUi.hit(mouseX, mouseY, addX, addY, addSize, addSize);
             TouchBarUi.drawIconButton(extractor, this.font, addX, addY, addSize, "+", addHover, TouchBarUi.ACCENT);
 
+            int cogX = addX - addSize - 4;
+            boolean cogHover = TouchBarUi.hit(mouseX, mouseY, cogX, addY, addSize, addSize);
+            TouchBarUi.drawCogButton(extractor, cogX, addY, addSize, cogHover);
+            if (cogHover) {
+                this.pendingTooltip = "Configure " + action.displayName();
+            }
+
             int textX = cx + 27;
-            int maxTextW = Math.max(20, addX - textX - 5);
+            int maxTextW = Math.max(20, cogX - textX - 5);
             extractor.text(this.font, TouchBarUi.clipText(this.font, action.displayName(), maxTextW), textX, cy + 9, TouchBarUi.TEXT);
             extractor.text(this.font, inBar ? "In Bar" : action.touchBarLabel(), textX, cy + 23,
                     inBar ? TouchBarUi.GOOD : TouchBarUi.TEXT_DIM);
@@ -1431,16 +1408,13 @@ public class TouchBarConfigScreen extends TouchBarScreen {
             boolean addHover = TouchBarUi.hit(mouseX, mouseY, addX, addY, addSize, addSize);
             TouchBarUi.drawIconButton(extractor, this.font, addX, addY, addSize, "+", addHover, TouchBarUi.ACCENT);
 
-            int rightEdge = addX;
-            if (ctrl.hasConfig()) {
-                int cogX = addX - addSize - 4;
-                boolean cogHover = TouchBarUi.hit(mouseX, mouseY, cogX, addY, addSize, addSize);
-                TouchBarUi.drawCogButton(extractor, cogX, addY, addSize, cogHover);
-                if (cogHover) {
-                    this.pendingTooltip = "Configure " + ctrl.getDisplayName();
-                }
-                rightEdge = cogX;
+            int cogX = addX - addSize - 4;
+            boolean cogHover = TouchBarUi.hit(mouseX, mouseY, cogX, addY, addSize, addSize);
+            TouchBarUi.drawCogButton(extractor, cogX, addY, addSize, cogHover);
+            if (cogHover) {
+                this.pendingTooltip = "Configure " + ctrl.getDisplayName();
             }
+            int rightEdge = cogX;
 
             int maxTextW = Math.max(20, rightEdge - textX - 6);
             extractor.text(this.font, TouchBarUi.clipText(this.font, ctrl.getLabel(), maxTextW), textX, cy + 10, TouchBarUi.TEXT);
@@ -1650,9 +1624,8 @@ public class TouchBarConfigScreen extends TouchBarScreen {
         extractor.text(this.font, TouchBarUi.clipText(this.font, "Icon: " + iconName, fieldW - 86), mx + 38, iconRowY + 7, TouchBarUi.TEXT);
         extractor.text(this.font, "Choose...", mx + fieldW - 36, iconRowY + 7, iconHover ? TouchBarUi.ACCENT : TouchBarUi.TEXT_DIM);
 
-        // Display mode segmented control
-        TouchBarUi.drawSegmentedToggle(extractor, this.font, mx + 14, my + 158, fieldW, 18,
-                "Icon & Text", "Icon Only", this.selectedMacroIconOnly, mouseX, mouseY);
+        // Label Style 3-way selector
+        renderLabelStyleSelector(extractor, mx + 14, my + 158, fieldW, this.selectedMacroLabelStyle, mouseX, mouseY);
 
         // Footer buttons
         int btnY = my + modalH - 28;
@@ -1691,8 +1664,7 @@ public class TouchBarConfigScreen extends TouchBarScreen {
                 mx + 38, iconRowY + 7, TouchBarUi.TEXT);
         extractor.text(this.font, "Choose...", mx + fieldW - 36, iconRowY + 7, iconHover ? TouchBarUi.ACCENT : TouchBarUi.TEXT_DIM);
 
-        TouchBarUi.drawSegmentedToggle(extractor, this.font, mx + 14, my + 98, fieldW, 18,
-                "Icon & Text", "Icon Only", this.selectedMenuIconOnly, mouseX, mouseY);
+        renderLabelStyleSelector(extractor, mx + 14, my + 98, fieldW, this.selectedMenuLabelStyle, mouseX, mouseY);
 
         int btnY = my + modalH - 28;
         int btnW = (fieldW - 8) / 2;
@@ -1716,6 +1688,8 @@ public class TouchBarConfigScreen extends TouchBarScreen {
             renderPerspectivePreview(extractor, x, y, w, h);
         } else if ("chat".equalsIgnoreCase(id)) {
             renderChatPreview(extractor, x, y, w, h);
+        } else if ("settings".equalsIgnoreCase(id)) {
+            renderSettingsWidgetPreview(extractor, x, y, w, h);
         } else if (id.startsWith("macro:")) {
             renderMacroPreview(extractor, x, y, w, h, id);
         } else if (id.startsWith("menu:")) {
@@ -1724,8 +1698,6 @@ public class TouchBarConfigScreen extends TouchBarScreen {
             renderLitematicaPreview(extractor, x, y, w, h, id);
         } else if (id.startsWith("debug:")) {
             renderDebugPreview(extractor, x, y, w, h, id);
-        } else if (id.startsWith("fn:")) {
-            renderFnPreview(extractor, x, y, w, h, id);
         } else if (id.startsWith("plugin:")) {
             renderPluginControlPreview(extractor, x, y, w, h, id);
         }
@@ -1782,6 +1754,7 @@ public class TouchBarConfigScreen extends TouchBarScreen {
 
     private void renderPerspectivePreview(GuiGraphicsExtractor extractor, int x, int y, int w, int h) {
         ModConfig cfg = ModConfig.get();
+        LabelStyle style = cfg.getLabelStyle("perspective", LabelStyle.ICON_TEXT);
         String p = "1st";
         if (this.minecraft != null && this.minecraft.options != null) {
             p = switch (this.minecraft.options.getCameraType()) {
@@ -1790,23 +1763,21 @@ public class TouchBarConfigScreen extends TouchBarScreen {
                 case THIRD_PERSON_FRONT -> "Front";
             };
         }
-        if (!cfg.perspectiveIconOnly && w >= 42) {
-            extractor.fakeItem(McCompat.createItemStack(Items.SPYGLASS), x + 3, y + (h - 16) / 2);
-            extractor.text(this.font, TouchBarUi.clipText(this.font, p, w - 22), x + 21, y + (h - 8) / 2, TouchBarUi.TEXT);
-        } else {
-            extractor.fakeItem(McCompat.createItemStack(Items.SPYGLASS), x + (w - 16) / 2, y + (h - 16) / 2);
-        }
+        renderStyledButtonPreview(extractor, x, y, w, h, style, McCompat.createItemStack(Items.SPYGLASS), p, TouchBarUi.TEXT);
     }
 
     private void renderChatPreview(GuiGraphicsExtractor extractor, int x, int y, int w, int h) {
         ModConfig cfg = ModConfig.get();
+        LabelStyle style = cfg.getLabelStyle("chat", LabelStyle.ICON_TEXT);
         String label = (cfg.chatLabel == null || cfg.chatLabel.isBlank()) ? "Chat" : cfg.chatLabel;
-        if (!cfg.chatIconOnly && w >= 42) {
-            extractor.fakeItem(McCompat.createItemStack(Items.WRITABLE_BOOK), x + 3, y + (h - 16) / 2);
-            extractor.text(this.font, TouchBarUi.clipText(this.font, label, w - 22), x + 21, y + (h - 8) / 2, TouchBarUi.TEXT);
-        } else {
-            extractor.fakeItem(McCompat.createItemStack(Items.WRITABLE_BOOK), x + (w - 16) / 2, y + (h - 16) / 2);
-        }
+        renderStyledButtonPreview(extractor, x, y, w, h, style, McCompat.createItemStack(Items.WRITABLE_BOOK), label, TouchBarUi.TEXT);
+    }
+
+    private void renderSettingsWidgetPreview(GuiGraphicsExtractor extractor, int x, int y, int w, int h) {
+        ModConfig cfg = ModConfig.get();
+        LabelStyle style = cfg.getLabelStyle("settings", LabelStyle.ICON_TEXT);
+        String label = (cfg.settingsLabel == null || cfg.settingsLabel.isBlank()) ? "Settings" : cfg.settingsLabel;
+        renderStyledButtonPreview(extractor, x, y, w, h, style, McCompat.createItemStack(Items.COMPARATOR), label, TouchBarUi.ACCENT);
     }
 
     private void renderMacroPreview(GuiGraphicsExtractor extractor, int x, int y, int w, int h, String id) {
@@ -1815,12 +1786,7 @@ public class TouchBarConfigScreen extends TouchBarScreen {
         if (m == null) return;
 
         ItemStack icon = getItemStackFromId(m.iconItemId, Items.COMMAND_BLOCK);
-        if (m.isIconOnly() || w < 36) {
-            extractor.fakeItem(icon, x + (w - 16) / 2, y + (h - 16) / 2);
-        } else {
-            extractor.fakeItem(icon, x + 4, y + (h - 16) / 2);
-            extractor.text(this.font, TouchBarUi.clipText(this.font, m.name, w - 26), x + 22, y + (h - 8) / 2, TouchBarUi.WARN);
-        }
+        renderStyledButtonPreview(extractor, x, y, w, h, m.getLabelStyle(), icon, m.name, TouchBarUi.WARN);
     }
 
     private void renderMenuPreview(GuiGraphicsExtractor extractor, int x, int y, int w, int h, String id) {
@@ -1829,36 +1795,22 @@ public class TouchBarConfigScreen extends TouchBarScreen {
         if (m == null) return;
 
         ItemStack icon = getItemStackFromId(m.iconItemId, Items.CHEST);
-        if (m.isIconOnly() || w < 36) {
-            extractor.fakeItem(icon, x + (w - 16) / 2, y + (h - 16) / 2);
-        } else {
-            extractor.fakeItem(icon, x + 4, y + (h - 16) / 2);
-            extractor.text(this.font, TouchBarUi.clipText(this.font, m.name, w - 26), x + 22, y + (h - 8) / 2, TouchBarUi.ACCENT);
-        }
+        renderStyledButtonPreview(extractor, x, y, w, h, m.getLabelStyle(), icon, m.name, TouchBarUi.ACCENT);
     }
 
     private void renderLitematicaPreview(GuiGraphicsExtractor extractor, int x, int y, int w, int h, String id) {
         LitematicaIntegration.LitematicaAction action = LitematicaIntegration.getByWidgetId(id);
         if (action == null) return;
-
-        if (w < 36) {
-            extractor.fakeItem(McCompat.createItemStack(action.previewItem()), x + (w - 16) / 2, y + (h - 16) / 2);
-        } else {
-            extractor.fakeItem(McCompat.createItemStack(action.previewItem()), x + 4, y + (h - 16) / 2);
-            extractor.text(this.font, TouchBarUi.clipText(this.font, action.touchBarLabel(), w - 26), x + 22, y + (h - 8) / 2, TouchBarUi.ACCENT_ROSE);
-        }
+        LabelStyle style = ModConfig.get().getLabelStyle(action.widgetId(), LabelStyle.ICON_TEXT);
+        renderStyledButtonPreview(extractor, x, y, w, h, style, McCompat.createItemStack(action.previewItem()), action.touchBarLabel(), TouchBarUi.ACCENT_ROSE);
     }
 
     private void renderDebugPreview(GuiGraphicsExtractor extractor, int x, int y, int w, int h, String id) {
         VirtualKeyManager.DebugAction action = VirtualKeyManager.getDebugActionByWidgetId(id);
         String label = (action != null) ? action.touchBarLabel() : "F3";
-        extractor.centeredText(this.font, TouchBarUi.clipText(this.font, label, w - 4), x + w / 2, y + (h - 8) / 2, TouchBarUi.GOOD);
-    }
-
-    private void renderFnPreview(GuiGraphicsExtractor extractor, int x, int y, int w, int h, String id) {
-        VirtualKeyManager.FnKeyAction action = VirtualKeyManager.getFnKeyActionByWidgetId(id);
-        String label = (action != null) ? action.label() : "FN";
-        extractor.centeredText(this.font, TouchBarUi.clipText(this.font, label, w - 4), x + w / 2, y + (h - 8) / 2, TouchBarUi.TEXT);
+        ItemStack icon = (action != null) ? McCompat.createItemStack(action.previewItem()) : ItemStack.EMPTY;
+        LabelStyle style = ModConfig.get().getLabelStyle(id, LabelStyle.TEXT);
+        renderStyledButtonPreview(extractor, x, y, w, h, style, icon, label, TouchBarUi.GOOD);
     }
 
     private void renderPluginControlPreview(GuiGraphicsExtractor extractor, int x, int y, int w, int h, String id) {
@@ -1873,15 +1825,23 @@ public class TouchBarConfigScreen extends TouchBarScreen {
                 ? TouchBarUi.GOOD
                 : (ctrl.getKind() == TouchBarControlKind.STATUS_BADGE ? TouchBarUi.ACCENT : TouchBarUi.TEXT);
         ItemStack stack = ctrl.getPreviewItem();
-        if (stack != null && !stack.isEmpty()) {
-            if (w < 36 || ctrl.isIconOnly()) {
-                extractor.fakeItem(stack, x + (w - 16) / 2, y + (h - 16) / 2);
-            } else {
-                extractor.fakeItem(stack, x + 4, y + (h - 16) / 2);
-                extractor.text(this.font, TouchBarUi.clipText(this.font, label, w - 26), x + 22, y + (h - 8) / 2, textColor);
-            }
+        LabelStyle defaultStyle = ctrl.isIconOnly() ? LabelStyle.ICON : LabelStyle.ICON_TEXT;
+        LabelStyle style = ModConfig.get().getLabelStyle(id, defaultStyle);
+        renderStyledButtonPreview(extractor, x, y, w, h, style, stack != null ? stack : ItemStack.EMPTY, label, textColor);
+    }
+
+    private void renderStyledButtonPreview(GuiGraphicsExtractor extractor, int x, int y, int w, int h,
+                                           LabelStyle style, ItemStack icon, String text, int textColor) {
+        boolean hasIcon = icon != null && !icon.isEmpty();
+        if (style == LabelStyle.ICON && hasIcon) {
+            extractor.fakeItem(icon, x + (w - 16) / 2, y + (h - 16) / 2);
+        } else if (style == LabelStyle.TEXT || !hasIcon) {
+            extractor.centeredText(this.font, TouchBarUi.clipText(this.font, text, w - 6), x + w / 2, y + (h - 8) / 2, textColor);
+        } else if (w < 36) {
+            extractor.fakeItem(icon, x + (w - 16) / 2, y + (h - 16) / 2);
         } else {
-            extractor.centeredText(this.font, TouchBarUi.clipText(this.font, label, w - 6), x + w / 2, y + (h - 8) / 2, textColor);
+            extractor.fakeItem(icon, x + 4, y + (h - 16) / 2);
+            extractor.text(this.font, TouchBarUi.clipText(this.font, text, w - 26), x + 22, y + (h - 8) / 2, textColor);
         }
     }
 
@@ -1899,42 +1859,56 @@ public class TouchBarConfigScreen extends TouchBarScreen {
             int count = (cfg.statsShowHealth ? 1 : 0) + (cfg.statsShowFood ? 1 : 0) + (cfg.statsShowArmor ? 1 : 0);
             return count <= 1 ? 52 : (count == 2 ? 70 : 88);
         } else if ("perspective".equalsIgnoreCase(id)) {
-            return ModConfig.get().perspectiveIconOnly ? 30 : 48;
+            LabelStyle style = ModConfig.get().getLabelStyle("perspective", LabelStyle.ICON_TEXT);
+            if (style == LabelStyle.ICON) return 30;
+            return style == LabelStyle.TEXT ? 36 : 48;
         } else if ("chat".equalsIgnoreCase(id)) {
             ModConfig cfg = ModConfig.get();
-            if (cfg.chatIconOnly) return 30;
+            LabelStyle style = cfg.getLabelStyle("chat", LabelStyle.ICON_TEXT);
+            if (style == LabelStyle.ICON) return 30;
             String label = (cfg.chatLabel == null || cfg.chatLabel.isBlank()) ? "Chat" : cfg.chatLabel;
-            return Math.max(46, this.font.width(label) + 26);
+            return Math.max(style == LabelStyle.TEXT ? 36 : 46, this.font.width(label) + (style == LabelStyle.TEXT ? 14 : 26));
+        } else if ("settings".equalsIgnoreCase(id)) {
+            ModConfig cfg = ModConfig.get();
+            LabelStyle style = cfg.getLabelStyle("settings", LabelStyle.ICON_TEXT);
+            if (style == LabelStyle.ICON) return 30;
+            String label = (cfg.settingsLabel == null || cfg.settingsLabel.isBlank()) ? "Settings" : cfg.settingsLabel;
+            return Math.max(style == LabelStyle.TEXT ? 42 : 52, this.font.width(label) + (style == LabelStyle.TEXT ? 14 : 26));
         } else if (id.startsWith("macro:")) {
             MacroEntry m = ModConfig.get().getMacroById(id.substring("macro:".length()));
-            if (m != null && m.isIconOnly()) return 30;
+            LabelStyle style = (m != null) ? m.getLabelStyle() : LabelStyle.ICON_TEXT;
+            if (style == LabelStyle.ICON) return 30;
             String name = (m != null) ? m.name : "Macro";
-            return Math.max(48, this.font.width(name) + 28);
+            return Math.max(style == LabelStyle.TEXT ? 38 : 48, this.font.width(name) + (style == LabelStyle.TEXT ? 14 : 28));
         } else if (id.startsWith("menu:")) {
             MenuEntry m = ModConfig.get().getMenuById(id.substring("menu:".length()));
-            if (m != null && m.isIconOnly()) return 30;
+            LabelStyle style = (m != null) ? m.getLabelStyle() : LabelStyle.ICON_TEXT;
+            if (style == LabelStyle.ICON) return 30;
             String name = (m != null) ? m.name : "Menu";
-            return Math.max(52, this.font.width(name) + 28);
+            return Math.max(style == LabelStyle.TEXT ? 40 : 52, this.font.width(name) + (style == LabelStyle.TEXT ? 14 : 28));
         } else if (id.startsWith("litematica:")) {
             LitematicaIntegration.LitematicaAction action = LitematicaIntegration.getByWidgetId(id);
+            LabelStyle style = ModConfig.get().getLabelStyle(id, LabelStyle.ICON_TEXT);
+            if (style == LabelStyle.ICON) return 30;
             String label = (action != null) ? action.touchBarLabel() : "Litematica";
-            return Math.max(50, this.font.width(label) + 28);
+            return Math.max(style == LabelStyle.TEXT ? 40 : 50, this.font.width(label) + (style == LabelStyle.TEXT ? 14 : 28));
         } else if (id.startsWith("debug:")) {
             VirtualKeyManager.DebugAction action = VirtualKeyManager.getDebugActionByWidgetId(id);
+            LabelStyle style = ModConfig.get().getLabelStyle(id, LabelStyle.TEXT);
+            if (style == LabelStyle.ICON) return 30;
             String label = (action != null) ? action.touchBarLabel() : "F3";
-            return Math.max(36, this.font.width(label) + 12);
-        } else if (id.startsWith("fn:")) {
-            VirtualKeyManager.FnKeyAction action = VirtualKeyManager.getFnKeyActionByWidgetId(id);
-            String label = (action != null) ? action.label() : "FN";
-            return Math.max(30, this.font.width(label) + 10);
+            return Math.max(36, this.font.width(label) + (style == LabelStyle.TEXT ? 12 : 26));
         } else if (id.startsWith("plugin:")) {
             CustomControlRegistry.RegisteredControl entry = CustomControlRegistry.getEntryByWidgetId(id);
             if (entry != null) {
                 TouchBarControl ctrl = entry.getControl();
-                if (ctrl.isIconOnly()) return 30;
-                String label = CustomControlRegistry.evaluateLabel(entry);
+                LabelStyle defaultStyle = ctrl.isIconOnly() ? LabelStyle.ICON : LabelStyle.ICON_TEXT;
+                LabelStyle style = ModConfig.get().getLabelStyle(id, defaultStyle);
                 ItemStack icon = ctrl.getPreviewItem();
-                int iconPad = (icon != null && !icon.isEmpty()) ? 28 : 14;
+                boolean hasIcon = (icon != null && !icon.isEmpty()) || (ctrl.getIconPng() != null && ctrl.getIconPng().length > 0);
+                if (style == LabelStyle.ICON && hasIcon) return 30;
+                String label = CustomControlRegistry.evaluateLabel(entry);
+                int iconPad = (style == LabelStyle.ICON_TEXT && icon != null && !icon.isEmpty()) ? 28 : 14;
                 return Math.max(44, this.font.width(label) + iconPad);
             }
             return 54;
@@ -2030,7 +2004,6 @@ public class TouchBarConfigScreen extends TouchBarScreen {
                 case MENUS -> handleMenusTabClick(l, startY, mouseX, mouseY);
                 case MACROS -> handleMacrosTabClick(l, startY, mouseX, mouseY);
                 case DEBUG -> handleDebugTabClick(l, startY, mouseX, mouseY);
-                case FN_KEYS -> handleFnKeysTabClick(l, startY, mouseX, mouseY);
                 case MOD -> handleModTabClick(l, startY, mouseX, mouseY);
                 case PROFILES -> handleProfilesTabClick(l, startY, mouseX, mouseY);
                 case SETTINGS -> handleSettingsTabClick(l, startY, mouseX, mouseY);
@@ -2245,7 +2218,7 @@ public class TouchBarConfigScreen extends TouchBarScreen {
 
     private boolean handleWidgetsTabClick(Layout l, int y, double mouseX, double mouseY) {
         y += 26; // Section header height with subtitle
-        String[] ids = {"hotbar", "stats", "perspective", "chat"};
+        String[] ids = {"hotbar", "stats", "perspective", "chat", "settings"};
         int gap = 8;
         int cols = Math.max(1, (l.gridW() + gap) / (164 + gap));
         int cardW = (l.gridW() - gap * (cols - 1)) / cols;
@@ -2283,7 +2256,7 @@ public class TouchBarConfigScreen extends TouchBarScreen {
             this.editingMenu = null;
             this.draftMenuName = "Menu";
             this.selectedMenuIcon = "minecraft:chest";
-            this.selectedMenuIconOnly = false;
+            this.selectedMenuLabelStyle = LabelStyle.ICON_TEXT;
             this.showMenuModal = true;
             this.init();
             return true;
@@ -2335,7 +2308,7 @@ public class TouchBarConfigScreen extends TouchBarScreen {
                 this.editingMenu = m;
                 this.draftMenuName = m.name;
                 this.selectedMenuIcon = m.getIconItemId();
-                this.selectedMenuIconOnly = m.isIconOnly();
+                this.selectedMenuLabelStyle = m.getLabelStyle();
                 this.showMenuModal = true;
                 this.init();
                 return true;
@@ -2374,7 +2347,7 @@ public class TouchBarConfigScreen extends TouchBarScreen {
             this.draftMacroCommand = "/home";
             this.selectedMacroScope = MacroScope.GLOBAL;
             this.selectedMacroIcon = "";
-            this.selectedMacroIconOnly = false;
+            this.selectedMacroLabelStyle = LabelStyle.ICON_TEXT;
             this.showMacroModal = true;
             this.init();
             return true;
@@ -2415,7 +2388,7 @@ public class TouchBarConfigScreen extends TouchBarScreen {
                 this.draftMacroCommand = m.command;
                 this.selectedMacroScope = m.scope;
                 this.selectedMacroIcon = m.getIconItemId();
-                this.selectedMacroIconOnly = m.isIconOnly();
+                this.selectedMacroLabelStyle = m.getLabelStyle();
                 this.showMacroModal = true;
                 this.init();
                 return true;
@@ -2455,45 +2428,19 @@ public class TouchBarConfigScreen extends TouchBarScreen {
             if (TouchBarUi.hit(mouseX, mouseY, cx, cy, cardW, cardH)) {
                 int addX = cx + cardW - 18 - 7;
                 int addY = cy + (cardH - 18) / 2;
+                int cogX = addX - 18 - 4;
                 if (TouchBarUi.hit(mouseX, mouseY, addX, addY, 18, 18)) {
                     this.activeWidgets.add(action.widgetId());
                     syncTouchBarPreview();
                     return true;
                 }
-                startDrag(action.widgetId(), -1, mouseX, mouseY);
-                return true;
-            }
-        }
-        return false;
-    }
-
-    private boolean handleFnKeysTabClick(Layout l, int y, double mouseX, double mouseY) {
-        int actionW = Math.max(76, this.font.width("+ Add as Menu") + 16);
-        int ax = l.contentX() + l.gridW() - actionW;
-        if (TouchBarUi.hit(mouseX, mouseY, ax, y - 2, actionW, 18)) {
-            createPresetMenu("FN Keys", "minecraft:lever", VirtualKeyManager.getDefaultFnMenuWidgetIds());
-            return true;
-        }
-        y += 26;
-
-        List<VirtualKeyManager.FnKeyAction> actions = VirtualKeyManager.getFnKeyActions();
-        int gap = 8;
-        int cols = Math.max(1, (l.gridW() + gap) / (92 + gap));
-        int cardW = (l.gridW() - gap * (cols - 1)) / cols;
-        int cardH = 38;
-
-        for (int i = 0; i < actions.size(); i++) {
-            VirtualKeyManager.FnKeyAction action = actions.get(i);
-            int col = i % cols;
-            int row = i / cols;
-            int cx = l.contentX() + col * (cardW + gap);
-            int cy = y + row * (cardH + gap);
-            if (TouchBarUi.hit(mouseX, mouseY, cx, cy, cardW, cardH)) {
-                int addX = cx + cardW - 18 - 7;
-                int addY = cy + (cardH - 18) / 2;
-                if (TouchBarUi.hit(mouseX, mouseY, addX, addY, 18, 18)) {
-                    this.activeWidgets.add(action.widgetId());
-                    syncTouchBarPreview();
+                if (TouchBarUi.hit(mouseX, mouseY, cogX, addY, 18, 18)) {
+                    openGenericItemSettings(
+                            action.widgetId(),
+                            action.displayName() + " Settings",
+                            McCompat.createItemStack(action.previewItem()),
+                            List.of(LabelStyle.createOption(LabelStyle.TEXT))
+                    );
                     return true;
                 }
                 startDrag(action.widgetId(), -1, mouseX, mouseY);
@@ -2527,9 +2474,19 @@ public class TouchBarConfigScreen extends TouchBarScreen {
             if (TouchBarUi.hit(mouseX, mouseY, cx, cy, cardW, cardH)) {
                 int addX = cx + cardW - 18 - 7;
                 int addY = cy + (cardH - 18) / 2;
+                int cogX = addX - 18 - 4;
                 if (TouchBarUi.hit(mouseX, mouseY, addX, addY, 18, 18)) {
                     this.activeWidgets.add(action.widgetId());
                     syncTouchBarPreview();
+                    return true;
+                }
+                if (TouchBarUi.hit(mouseX, mouseY, cogX, addY, 18, 18)) {
+                    openGenericItemSettings(
+                            action.widgetId(),
+                            action.displayName() + " Settings",
+                            McCompat.createItemStack(action.previewItem()),
+                            List.of(LabelStyle.createOption(LabelStyle.ICON_TEXT))
+                    );
                     return true;
                 }
                 startDrag(action.widgetId(), -1, mouseX, mouseY);
@@ -2596,7 +2553,7 @@ public class TouchBarConfigScreen extends TouchBarScreen {
                     syncTouchBarPreview();
                     return true;
                 }
-                if (ctrl.hasConfig() && TouchBarUi.hit(mouseX, mouseY, cogX, addY, 18, 18)) {
+                if (TouchBarUi.hit(mouseX, mouseY, cogX, addY, 18, 18)) {
                     openPluginControlSettings(ctrl);
                     return true;
                 }
@@ -2751,9 +2708,9 @@ public class TouchBarConfigScreen extends TouchBarScreen {
             return true;
         }
 
-        // Display mode segmented toggle
+        // Label Style 3-way selector
         if (TouchBarUi.hit(mouseX, mouseY, mx + 14, my + 158, fieldW, 18)) {
-            this.selectedMacroIconOnly = mouseX >= mx + 14 + fieldW / 2.0;
+            this.selectedMacroLabelStyle = hitLabelStyleSelector(mx + 14, fieldW, mouseX);
             return true;
         }
 
@@ -2799,7 +2756,7 @@ public class TouchBarConfigScreen extends TouchBarScreen {
         }
 
         if (TouchBarUi.hit(mouseX, mouseY, mx + 14, my + 98, fieldW, 18)) {
-            this.selectedMenuIconOnly = mouseX >= mx + 14 + fieldW / 2.0;
+            this.selectedMenuLabelStyle = hitLabelStyleSelector(mx + 14, fieldW, mouseX);
             return true;
         }
 
@@ -2829,10 +2786,11 @@ public class TouchBarConfigScreen extends TouchBarScreen {
                 this.editingMacro.command = cmd;
                 this.editingMacro.scope = this.selectedMacroScope;
                 this.editingMacro.iconItemId = this.selectedMacroIcon;
-                this.editingMacro.iconOnly = this.selectedMacroIconOnly;
+                this.editingMacro.setLabelStyle(this.selectedMacroLabelStyle);
             } else {
                 MacroEntry entry = new MacroEntry(name.isEmpty() ? "Macro" : name, cmd, this.selectedMacroScope, "", 1,
-                        this.selectedMacroIcon, this.selectedMacroIconOnly);
+                        this.selectedMacroIcon, this.selectedMacroLabelStyle == LabelStyle.ICON);
+                entry.setLabelStyle(this.selectedMacroLabelStyle);
                 cfg.macros.add(entry);
                 this.activeWidgets.add("macro:" + entry.id);
             }
@@ -2850,9 +2808,11 @@ public class TouchBarConfigScreen extends TouchBarScreen {
         if (this.editingMenu != null) {
             this.editingMenu.name = name.isEmpty() ? "Menu" : name;
             this.editingMenu.iconItemId = this.selectedMenuIcon;
-            this.editingMenu.iconOnly = this.selectedMenuIconOnly;
+            this.editingMenu.setLabelStyle(this.selectedMenuLabelStyle);
         } else {
-            MenuEntry newMenu = new MenuEntry(name.isEmpty() ? "Menu" : name, this.selectedMenuIcon, this.selectedMenuIconOnly);
+            MenuEntry newMenu = new MenuEntry(name.isEmpty() ? "Menu" : name, this.selectedMenuIcon,
+                    this.selectedMenuLabelStyle == LabelStyle.ICON);
+            newMenu.setLabelStyle(this.selectedMenuLabelStyle);
             cfg.menus.add(newMenu);
             if (this.editingMenuId == null) {
                 this.activeWidgets.add("menu:" + newMenu.id);
@@ -3209,19 +3169,48 @@ public class TouchBarConfigScreen extends TouchBarScreen {
         this.init();
     }
 
-    private void openPluginControlSettings(TouchBarControl ctrl) {
-        if (ctrl == null || !ctrl.hasConfig()) return;
-        if (ctrl.getOptions().isEmpty() && ctrl.getConfigScreenFactory() != null) {
-            Screen custom = ctrl.getConfigScreenFactory().apply(this);
-            if (custom != null && this.minecraft != null && this.minecraft.gui != null) {
-                this.minecraft.gui.setScreen(custom);
-            }
-            return;
+    private void renderLabelStyleSelector(GuiGraphicsExtractor extractor, int x, int y, int w,
+                                          LabelStyle selected, int mouseX, int mouseY) {
+        int segW = w / 3;
+        LabelStyle[] values = LabelStyle.values();
+        for (int i = 0; i < 3; i++) {
+            int sx = x + i * segW;
+            int sw = (i == 2) ? (w - segW * 2) : segW;
+            boolean sel = (values[i] == selected);
+            boolean hov = TouchBarUi.hit(mouseX, mouseY, sx, y, sw, 18);
+            TouchBarUi.drawButton(extractor, this.font, sx, y, sw, 18, values[i].displayName(), hov, sel, false);
         }
+    }
+
+    private LabelStyle hitLabelStyleSelector(int x, int w, double mouseX) {
+        int segW = w / 3;
+        if (mouseX < x + segW) return LabelStyle.ICON_TEXT;
+        if (mouseX < x + segW * 2) return LabelStyle.ICON;
+        return LabelStyle.TEXT;
+    }
+
+    private void openGenericItemSettings(String itemKey, String title, ItemStack icon, List<TouchBarControlOption> options) {
+        this.itemSettingsKey = itemKey;
+        this.itemSettingsTitle = title;
+        this.itemSettingsIcon = icon != null ? icon : ItemStack.EMPTY;
+        this.itemSettingsOptions = options != null ? options : List.of();
+        this.itemSettingsCustomScreen = null;
+        this.itemSettingsIsBuiltIn = false;
+        this.showItemSettingsModal = true;
+        this.init();
+    }
+
+    private void openPluginControlSettings(TouchBarControl ctrl) {
+        if (ctrl == null) return;
+        LabelStyle defaultStyle = ctrl.isIconOnly() ? LabelStyle.ICON : LabelStyle.ICON_TEXT;
+        List<TouchBarControlOption> merged = new ArrayList<>();
+        merged.add(LabelStyle.createOption(defaultStyle));
+        merged.addAll(ctrl.getOptions());
+
         this.itemSettingsKey = ctrl.getWidgetId();
         this.itemSettingsTitle = ctrl.getDisplayName() + " Settings";
         this.itemSettingsIcon = ctrl.getPreviewItem() != null ? ctrl.getPreviewItem() : ItemStack.EMPTY;
-        this.itemSettingsOptions = ctrl.getOptions();
+        this.itemSettingsOptions = List.copyOf(merged);
         this.itemSettingsCustomScreen = ctrl.getConfigScreenFactory();
         this.itemSettingsIsBuiltIn = false;
         this.showItemSettingsModal = true;
@@ -3570,6 +3559,7 @@ public class TouchBarConfigScreen extends TouchBarScreen {
         if ("stats".equalsIgnoreCase(id)) return "Status HUD";
         if ("perspective".equalsIgnoreCase(id)) return "Perspective";
         if ("chat".equalsIgnoreCase(id)) return "Chat";
+        if ("settings".equalsIgnoreCase(id)) return "TouchBar Settings";
         if (id.startsWith("macro:")) {
             MacroEntry m = ModConfig.get().getMacroById(id.substring("macro:".length()));
             return m != null ? m.name : "Macro";
@@ -3585,10 +3575,6 @@ public class TouchBarConfigScreen extends TouchBarScreen {
         if (id.startsWith("debug:")) {
             VirtualKeyManager.DebugAction action = VirtualKeyManager.getDebugActionByWidgetId(id);
             return action != null ? action.touchBarLabel() : "Debug";
-        }
-        if (id.startsWith("fn:")) {
-            VirtualKeyManager.FnKeyAction action = VirtualKeyManager.getFnKeyActionByWidgetId(id);
-            return action != null ? action.label() : "FN";
         }
         if (id.startsWith("plugin:")) {
             CustomControlRegistry.RegisteredControl entry = CustomControlRegistry.getEntryByWidgetId(id);

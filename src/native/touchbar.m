@@ -284,7 +284,13 @@ static void drawProgressIndicator(NSRect rect, float progress, int style, NSColo
 
 - (void)setIcon:(NSImage *)icon {
     _icon = icon;
-    self.image = crispTouchBarIcon(icon, 18.0);
+    if (icon && icon.isTemplate) {
+        self.image = icon;
+        self.contentTintColor = [NSColor whiteColor];
+    } else {
+        self.image = crispTouchBarIcon(icon, 18.0);
+        self.contentTintColor = nil;
+    }
     [self updateNativeAppearance];
 }
 
@@ -962,7 +968,7 @@ static void drawProgressIndicator(NSRect rect, float progress, int style, NSColo
     CGFloat rightX = effectiveW - 4.0;
     for (MinecraftButton *btn in [self.actionButtons reverseObjectEnumerator]) {
         NSSize sz = [btn intrinsicContentSize];
-        CGFloat bw = MAX(ceil(sz.width), 46.0);
+        CGFloat bw = (btn.title.length == 0 && btn.icon != nil) ? 34.0 : MAX(ceil(sz.width), 46.0);
         if (rightX - bw < minRightX) {
             bw = MAX(0.0, rightX - minRightX);
         }
@@ -1062,7 +1068,8 @@ static void drawProgressIndicator(NSRect rect, float progress, int style, NSColo
         MinecraftButton *btn = [[MinecraftButton alloc] initWithTitle:def.label ?: @""];
         btn.heightConstraint.active = NO;
         btn.autoresizingMask = NSViewNotSizable;
-        btn.minButtonWidth = 42.0;
+        BOOL iconOnly = ((def.label == nil || def.label.length == 0) && def.icon != nil);
+        btn.minButtonWidth = iconOnly ? 34.0 : 42.0;
         btn.icon = def.icon;
         btn.customBgColor = def.bgColor;
         NSInteger idx = (NSInteger)i;
@@ -1663,6 +1670,7 @@ static volatile int s_previewWindowVisible = 0;
 @property (nonatomic, assign) int statsFood;
 @property (nonatomic, assign) int statsArmor;
 @property (nonatomic, copy) NSString *perspectiveText;
+@property (nonatomic, assign) BOOL perspectiveHideIcon;
 @property (nonatomic, copy) NSString *chatLabel;
 @property (nonatomic, assign) int alignmentMode;
 @property (nonatomic, assign) BOOL liveActivityShowing;
@@ -1804,7 +1812,7 @@ static volatile int s_previewWindowVisible = 0;
     } else if ([identifier isEqualToString:@"com.timi2506.touchbar.perspective"]) {
         if (!self.previewPerspectiveBtn) {
             self.previewPerspectiveBtn = [[MinecraftButton alloc] initWithTitle:self.perspectiveText ?: @"1st"];
-            self.previewPerspectiveBtn.icon = s_perspectiveImg;
+            self.previewPerspectiveBtn.icon = self.perspectiveHideIcon ? nil : s_perspectiveImg;
             self.previewPerspectiveBtn.onClick = ^{
                 if (weakSelf.callback) weakSelf.callback(TB_ACTION_PERSPECTIVE, 0, "");
             };
@@ -1951,6 +1959,7 @@ static volatile int s_previewWindowVisible = 0;
     // Sync Perspective & Chat
     if (self.previewPerspectiveBtn) {
         self.previewPerspectiveBtn.title = self.perspectiveText ?: @"1st";
+        self.previewPerspectiveBtn.icon = self.perspectiveHideIcon ? nil : s_perspectiveImg;
         [self.previewPerspectiveBtn invalidateIntrinsicContentSize];
         [self.previewPerspectiveBtn setNeedsDisplay:YES];
     }
@@ -1998,7 +2007,7 @@ static volatile int s_previewWindowVisible = 0;
     } else if ([identifier isEqualToString:@"com.timi2506.touchbar.perspective"]) {
         if (!self.perspectiveBtn) {
             self.perspectiveBtn = [[MinecraftButton alloc] initWithTitle:@"1st"];
-            self.perspectiveBtn.icon = s_perspectiveImg;
+            self.perspectiveBtn.icon = self.perspectiveHideIcon ? nil : s_perspectiveImg;
             self.perspectiveBtn.onClick = ^{
                 if (weakSelf.callback) {
                     weakSelf.callback(TB_ACTION_PERSPECTIVE, 0, "");
@@ -2327,12 +2336,16 @@ void touchbar_set_stats_values(float health, float maxHealth, int food, int armo
 
 void touchbar_set_perspective(const char *perspectiveText) {
     if (!perspectiveText) return;
-    NSString *txt = [NSString stringWithUTF8String:perspectiveText];
+    NSString *raw = [NSString stringWithUTF8String:perspectiveText];
+    BOOL hideIcon = [raw hasPrefix:@"\x01"];
+    NSString *txt = hideIcon ? [raw substringFromIndex:1] : raw;
     dispatch_async(dispatch_get_main_queue(), ^{
         if (s_delegate) {
+            s_delegate.perspectiveHideIcon = hideIcon;
             s_delegate.perspectiveText = txt;
         }
         if (s_delegate && s_delegate.perspectiveBtn) {
+            s_delegate.perspectiveBtn.icon = hideIcon ? nil : s_perspectiveImg;
             s_delegate.perspectiveBtn.title = txt;
             [s_delegate.perspectiveBtn invalidateIntrinsicContentSize];
             [s_delegate.perspectiveBtn setNeedsDisplay:YES];
@@ -2530,6 +2543,24 @@ void touchbar_add_live_activity_button(const char *btnId, const char *label, int
     NSColor *bg = (bgColorArgb != 0) ? colorFromArgb(bgColorArgb) : nil;
     NSData *data = (iconPngBytes && iconPngLen > 0) ? [NSData dataWithBytes:iconPngBytes length:iconPngLen] : nil;
     NSImage *img = data ? [[NSImage alloc] initWithData:data] : nil;
+
+    if ([lbl hasPrefix:@"sf:"]) {
+        NSString *rest = [lbl substringFromIndex:3];
+        NSRange sep = [rest rangeOfString:@"|"];
+        NSString *symName = (sep.location != NSNotFound) ? [rest substringToIndex:sep.location] : rest;
+        NSString *displayText = (sep.location != NSNotFound) ? [rest substringFromIndex:sep.location + 1] : @"";
+        lbl = displayText;
+        if (!img && symName.length > 0) {
+            if (@available(macOS 11.0, *)) {
+                NSImage *base = [NSImage imageWithSystemSymbolName:symName accessibilityDescription:nil];
+                if (base) {
+                    NSImageSymbolConfiguration *cfg = [NSImageSymbolConfiguration configurationWithPointSize:14.0 weight:NSFontWeightBold];
+                    img = [base imageWithSymbolConfiguration:cfg] ?: base;
+                    img.template = YES;
+                }
+            }
+        }
+    }
 
     dispatch_async(dispatch_get_main_queue(), ^{
         if (s_delegate) {

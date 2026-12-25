@@ -3,6 +3,7 @@ package com.timi2506.minecrafttouchbar.client.touchbar;
 import com.timi2506.minecrafttouchbar.api.TouchBarControl;
 import com.timi2506.minecrafttouchbar.api.TouchBarControlKind;
 import com.timi2506.minecrafttouchbar.client.compat.McCompat;
+import com.timi2506.minecrafttouchbar.client.config.LabelStyle;
 import com.timi2506.minecrafttouchbar.client.config.MacroEntry;
 import com.timi2506.minecrafttouchbar.client.config.MacroScope;
 import com.timi2506.minecrafttouchbar.client.config.MenuEntry;
@@ -35,6 +36,7 @@ public class TouchBarManager {
     private static String lastEffectiveProfileId = "";
     private static int tickCounter = 0;
     private static boolean hudIconsLoaded = false;
+    private static Object lastResourceManager = null;
     private static boolean wasInGame = false;
     private static boolean wasInConfigScreen = false;
     private static boolean lastShowEmptySlots = false;
@@ -42,7 +44,7 @@ public class TouchBarManager {
     private static boolean lastStatsShowHealth = true;
     private static boolean lastStatsShowFood = true;
     private static boolean lastStatsShowArmor = true;
-    private static boolean lastPerspectiveIconOnly = false;
+    private static LabelStyle lastPerspectiveLabelStyle = null;
     public static String currentMenuId = null;
 
     public static void init() {
@@ -84,6 +86,49 @@ public class TouchBarManager {
                  mc.gui.screen() instanceof GameModeSwitcherScreen ||
                  mc.gui.screen() instanceof DebugOptionsScreen ||
                  VirtualKeyManager.hasHeldKeys());
+    }
+
+    public static boolean isWidgetCurrentlyVisibleOnTouchBar(String widgetId) {
+        if (widgetId == null || !TouchBarBridge.isSupported()) {
+            return false;
+        }
+        ModConfig cfg = ModConfig.get();
+        if (!cfg.enabled || LiveActivityManager.hasExpandedActivity()) {
+            return false;
+        }
+        List<String> activeWidgets;
+        if (currentMenuId != null) {
+            MenuEntry menu = cfg.getMenuById(currentMenuId);
+            activeWidgets = (menu != null) ? menu.activeWidgetIds : cfg.getEffectiveWidgetIds(ModConfig.getCurrentWorldOrServer());
+        } else {
+            activeWidgets = cfg.getEffectiveWidgetIds(ModConfig.getCurrentWorldOrServer());
+        }
+        if (activeWidgets == null) return false;
+        for (String id : activeWidgets) {
+            if (widgetId.equalsIgnoreCase(id)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    public static boolean shouldHideDefaultHotbar() {
+        return ModConfig.get().hotbarHideDefault && isWidgetCurrentlyVisibleOnTouchBar("hotbar");
+    }
+
+    public static boolean shouldHideDefaultHearts() {
+        ModConfig cfg = ModConfig.get();
+        return cfg.statsHideDefault && cfg.statsShowHealth && isWidgetCurrentlyVisibleOnTouchBar("stats");
+    }
+
+    public static boolean shouldHideDefaultFood() {
+        ModConfig cfg = ModConfig.get();
+        return cfg.statsHideDefault && cfg.statsShowFood && isWidgetCurrentlyVisibleOnTouchBar("stats");
+    }
+
+    public static boolean shouldHideDefaultArmor() {
+        ModConfig cfg = ModConfig.get();
+        return cfg.statsHideDefault && cfg.statsShowArmor && isWidgetCurrentlyVisibleOnTouchBar("stats");
     }
 
     public static void syncLayout() {
@@ -135,61 +180,7 @@ public class TouchBarManager {
 
         // Iterate through user-defined widget order
         for (String widgetId : widgetsToRender) {
-            if ("hotbar".equalsIgnoreCase(widgetId)) {
-                items.add("com.timi2506.touchbar.hotbar");
-            } else if ("stats".equalsIgnoreCase(widgetId)) {
-                items.add("com.timi2506.touchbar.stats");
-            } else if ("perspective".equalsIgnoreCase(widgetId)) {
-                items.add("com.timi2506.touchbar.perspective");
-            } else if ("chat".equalsIgnoreCase(widgetId)) {
-                items.add("com.timi2506.touchbar.chat");
-            } else if (widgetId.startsWith("macro:")) {
-                String mId = widgetId.substring("macro:".length());
-                MacroEntry m = cfg.getMacroById(mId);
-                if (m != null && m.command != null && !m.command.trim().isEmpty()) {
-                    boolean isAvailable = (m.scope == MacroScope.GLOBAL) ||
-                            (m.boundWorldOrServer.isEmpty() || m.boundWorldOrServer.equalsIgnoreCase(currentWorld));
-                    if (isAvailable) {
-                        String btnId = "com.timi2506.touchbar.custom.macro." + m.id;
-                        byte[] iconPng = ItemTextureResolver.getItemTextureById(m.getIconItemId());
-                        TouchBarBridge.registerButton(btnId, m.name, m.command, TouchBarBridge.ACTION_MACRO, 0, m.isIconOnly(), iconPng);
-                        items.add(btnId);
-                    }
-                }
-            } else if (widgetId.startsWith("menu:")) {
-                String menuId = widgetId.substring("menu:".length());
-                MenuEntry menu = cfg.getMenuById(menuId);
-                if (menu != null) {
-                    String btnId = "com.timi2506.touchbar.custom.menu." + menu.id;
-                    byte[] iconPng = ItemTextureResolver.getItemTextureById(menu.getIconItemId());
-                    TouchBarBridge.registerButton(btnId, menu.name, menu.id, TouchBarBridge.ACTION_MENU, 0, menu.isIconOnly(), iconPng);
-                    items.add(btnId);
-                }
-            } else if (widgetId.startsWith("litematica:") && LitematicaIntegration.isInstalled()) {
-                LitematicaIntegration.LitematicaAction action = LitematicaIntegration.getByWidgetId(widgetId);
-                if (action != null) {
-                    String btnId = "com.timi2506.touchbar.custom.litematica." + action.id();
-                    byte[] iconPng = ItemTextureResolver.getItemTextureById(action.iconItemId());
-                    TouchBarBridge.registerButton(btnId, action.touchBarLabel(), action.widgetId(), TouchBarBridge.ACTION_MOD_ACTION, 0, false, iconPng);
-                    items.add(btnId);
-                }
-            } else if (widgetId.startsWith("debug:")) {
-                VirtualKeyManager.DebugAction action = VirtualKeyManager.getDebugActionByWidgetId(widgetId);
-                if (action != null) {
-                    String btnId = "com.timi2506.touchbar.custom.debug." + action.id();
-                    TouchBarBridge.registerButton(btnId, action.touchBarLabel(), action.widgetId(), TouchBarBridge.ACTION_DEBUG_COMBO, action.defaultGlfwKey(), false, null);
-                    items.add(btnId);
-                }
-            } else if (widgetId.startsWith("fn:")) {
-                VirtualKeyManager.FnKeyAction action = VirtualKeyManager.getFnKeyActionByWidgetId(widgetId);
-                if (action != null) {
-                    String btnId = "com.timi2506.touchbar.custom.fn." + action.id();
-                    TouchBarBridge.registerHoldButton(btnId, action.label(), action.widgetId(), action.glfwKey(), 0xFF2C2C34);
-                    items.add(btnId);
-                }
-            } else if (widgetId.startsWith("plugin:")) {
-                registerPluginWidget(widgetId, items);
-            }
+            registerWidgetForBar(widgetId, cfg, currentWorld, true, items);
         }
 
         boolean centerAlign = "center".equalsIgnoreCase(cfg.getEffectiveAlignment(currentWorld));
@@ -197,10 +188,6 @@ public class TouchBarManager {
         TouchBarBridge.setAlignment(centerAlign);
         TouchBarBridge.refresh();
         LiveActivityManager.syncMinimizedTrayToNative();
-
-        String chatLbl = cfg.chatIconOnly ? "" : (cfg.chatLabel == null || cfg.chatLabel.isBlank() ? "Chat" : cfg.chatLabel);
-        TouchBarBridge.setChatLabel(chatLbl);
-        TouchBarBridge.setAlignment(centerAlign);
 
         // Reset caches so values immediately sync
         lastSelectedSlot = -1;
@@ -213,8 +200,87 @@ public class TouchBarManager {
         lastStatsShowHealth = !cfg.statsShowHealth;
         lastStatsShowFood = !cfg.statsShowFood;
         lastStatsShowArmor = !cfg.statsShowArmor;
-        lastPerspectiveIconOnly = !cfg.perspectiveIconOnly;
+        lastPerspectiveLabelStyle = null;
         Arrays.fill(lastHotbarStacks, null);
+    }
+
+    private static void registerWidgetForBar(String widgetId, ModConfig cfg, String currentWorld, boolean checkMacroScope, List<String> items) {
+        if ("hotbar".equalsIgnoreCase(widgetId)) {
+            items.add("com.timi2506.touchbar.hotbar");
+        } else if ("stats".equalsIgnoreCase(widgetId)) {
+            items.add("com.timi2506.touchbar.stats");
+        } else if ("perspective".equalsIgnoreCase(widgetId)) {
+            items.add("com.timi2506.touchbar.perspective");
+        } else if ("chat".equalsIgnoreCase(widgetId)) {
+            LabelStyle style = cfg.getLabelStyle("chat", LabelStyle.ICON_TEXT);
+            String chatLbl = (cfg.chatLabel == null || cfg.chatLabel.isBlank()) ? "Chat" : cfg.chatLabel;
+            byte[] iconPng = style.showIcon() ? ItemTextureResolver.getItemTextureById("minecraft:writable_book") : null;
+            String btnId = "com.timi2506.touchbar.custom.chat";
+            TouchBarBridge.registerButton(btnId, style.showText() ? chatLbl : "", "chat",
+                    TouchBarBridge.ACTION_CHAT, 0, style == LabelStyle.ICON, iconPng);
+            items.add(btnId);
+        } else if ("settings".equalsIgnoreCase(widgetId)) {
+            LabelStyle style = cfg.getLabelStyle("settings", LabelStyle.ICON_TEXT);
+            String lbl = (cfg.settingsLabel == null || cfg.settingsLabel.isBlank()) ? "Settings" : cfg.settingsLabel;
+            byte[] iconPng = style.showIcon() ? ItemTextureResolver.getItemTextureById("minecraft:comparator") : null;
+            String btnId = "com.timi2506.touchbar.custom.settings";
+            TouchBarBridge.registerButton(btnId, style.showText() ? lbl : "", "builtin:settings",
+                    TouchBarBridge.ACTION_MOD_ACTION, 0, style == LabelStyle.ICON, iconPng);
+            items.add(btnId);
+        } else if (widgetId.startsWith("macro:")) {
+            String mId = widgetId.substring("macro:".length());
+            MacroEntry m = cfg.getMacroById(mId);
+            if (m != null && m.command != null && !m.command.trim().isEmpty()) {
+                boolean isAvailable = !checkMacroScope
+                        || (m.scope == MacroScope.GLOBAL)
+                        || (m.boundWorldOrServer.isEmpty() || m.boundWorldOrServer.equalsIgnoreCase(currentWorld));
+                if (isAvailable) {
+                    LabelStyle style = m.getLabelStyle();
+                    String iconId = m.getIconItemId();
+                    if (style == LabelStyle.ICON && iconId.isEmpty()) {
+                        iconId = "minecraft:command_block";
+                    }
+                    byte[] iconPng = style.showIcon() ? ItemTextureResolver.getItemTextureById(iconId) : null;
+                    String btnId = "com.timi2506.touchbar.custom.macro." + m.id;
+                    TouchBarBridge.registerButton(btnId, style.showText() ? m.name : "", m.command,
+                            TouchBarBridge.ACTION_MACRO, 0, style == LabelStyle.ICON, iconPng);
+                    items.add(btnId);
+                }
+            }
+        } else if (widgetId.startsWith("menu:")) {
+            String menuId = widgetId.substring("menu:".length());
+            MenuEntry menu = cfg.getMenuById(menuId);
+            if (menu != null) {
+                LabelStyle style = menu.getLabelStyle();
+                byte[] iconPng = style.showIcon() ? ItemTextureResolver.getItemTextureById(menu.getIconItemId()) : null;
+                String btnId = "com.timi2506.touchbar.custom.menu." + menu.id;
+                TouchBarBridge.registerButton(btnId, style.showText() ? menu.name : "", menu.id,
+                        TouchBarBridge.ACTION_MENU, 0, style == LabelStyle.ICON, iconPng);
+                items.add(btnId);
+            }
+        } else if (widgetId.startsWith("litematica:") && LitematicaIntegration.isInstalled()) {
+            LitematicaIntegration.LitematicaAction action = LitematicaIntegration.getByWidgetId(widgetId);
+            if (action != null) {
+                LabelStyle style = cfg.getLabelStyle(action.widgetId(), LabelStyle.ICON_TEXT);
+                byte[] iconPng = style.showIcon() ? ItemTextureResolver.getItemTextureById(action.iconItemId()) : null;
+                String btnId = "com.timi2506.touchbar.custom.litematica." + action.id();
+                TouchBarBridge.registerButton(btnId, style.showText() ? action.touchBarLabel() : "", action.widgetId(),
+                        TouchBarBridge.ACTION_MOD_ACTION, 0, style == LabelStyle.ICON, iconPng);
+                items.add(btnId);
+            }
+        } else if (widgetId.startsWith("debug:")) {
+            VirtualKeyManager.DebugAction action = VirtualKeyManager.getDebugActionByWidgetId(widgetId);
+            if (action != null) {
+                LabelStyle style = cfg.getLabelStyle(action.widgetId(), LabelStyle.TEXT);
+                byte[] iconPng = style.showIcon() ? ItemTextureResolver.getItemTexture(McCompat.createItemStack(action.previewItem())) : null;
+                String btnId = "com.timi2506.touchbar.custom.debug." + action.id();
+                TouchBarBridge.registerButton(btnId, style.showText() ? action.touchBarLabel() : "", action.widgetId(),
+                        TouchBarBridge.ACTION_DEBUG_COMBO, action.defaultGlfwKey(), style == LabelStyle.ICON, iconPng);
+                items.add(btnId);
+            }
+        } else if (widgetId.startsWith("plugin:")) {
+            registerPluginWidget(widgetId, items);
+        }
     }
 
     public static ItemStack[] getDemoOrPlayerHotbar(Minecraft mc) {
@@ -271,57 +337,7 @@ public class TouchBarManager {
         }
 
         for (String widgetId : widgetIds) {
-            if ("hotbar".equalsIgnoreCase(widgetId)) {
-                items.add("com.timi2506.touchbar.hotbar");
-            } else if ("stats".equalsIgnoreCase(widgetId)) {
-                items.add("com.timi2506.touchbar.stats");
-            } else if ("perspective".equalsIgnoreCase(widgetId)) {
-                items.add("com.timi2506.touchbar.perspective");
-            } else if ("chat".equalsIgnoreCase(widgetId)) {
-                items.add("com.timi2506.touchbar.chat");
-            } else if (widgetId.startsWith("macro:")) {
-                String mId = widgetId.substring("macro:".length());
-                MacroEntry m = cfg.getMacroById(mId);
-                if (m != null && m.command != null && !m.command.trim().isEmpty()) {
-                    String btnId = "com.timi2506.touchbar.custom.macro." + m.id;
-                    byte[] iconPng = ItemTextureResolver.getItemTextureById(m.getIconItemId());
-                    TouchBarBridge.registerButton(btnId, m.name, m.command, TouchBarBridge.ACTION_MACRO, 0, m.isIconOnly(), iconPng);
-                    items.add(btnId);
-                }
-            } else if (widgetId.startsWith("menu:")) {
-                String menuId = widgetId.substring("menu:".length());
-                MenuEntry menu = cfg.getMenuById(menuId);
-                if (menu != null) {
-                    String btnId = "com.timi2506.touchbar.custom.menu." + menu.id;
-                    byte[] iconPng = ItemTextureResolver.getItemTextureById(menu.getIconItemId());
-                    TouchBarBridge.registerButton(btnId, menu.name, menu.id, TouchBarBridge.ACTION_MENU, 0, menu.isIconOnly(), iconPng);
-                    items.add(btnId);
-                }
-            } else if (widgetId.startsWith("litematica:") && LitematicaIntegration.isInstalled()) {
-                LitematicaIntegration.LitematicaAction action = LitematicaIntegration.getByWidgetId(widgetId);
-                if (action != null) {
-                    String btnId = "com.timi2506.touchbar.custom.litematica." + action.id();
-                    byte[] iconPng = ItemTextureResolver.getItemTextureById(action.iconItemId());
-                    TouchBarBridge.registerButton(btnId, action.touchBarLabel(), action.widgetId(), TouchBarBridge.ACTION_MOD_ACTION, 0, false, iconPng);
-                    items.add(btnId);
-                }
-            } else if (widgetId.startsWith("debug:")) {
-                VirtualKeyManager.DebugAction action = VirtualKeyManager.getDebugActionByWidgetId(widgetId);
-                if (action != null) {
-                    String btnId = "com.timi2506.touchbar.custom.debug." + action.id();
-                    TouchBarBridge.registerButton(btnId, action.touchBarLabel(), action.widgetId(), TouchBarBridge.ACTION_DEBUG_COMBO, action.defaultGlfwKey(), false, null);
-                    items.add(btnId);
-                }
-            } else if (widgetId.startsWith("fn:")) {
-                VirtualKeyManager.FnKeyAction action = VirtualKeyManager.getFnKeyActionByWidgetId(widgetId);
-                if (action != null) {
-                    String btnId = "com.timi2506.touchbar.custom.fn." + action.id();
-                    TouchBarBridge.registerHoldButton(btnId, action.label(), action.widgetId(), action.glfwKey(), 0xFF2C2C34);
-                    items.add(btnId);
-                }
-            } else if (widgetId.startsWith("plugin:")) {
-                registerPluginWidget(widgetId, items);
-            }
+            registerWidgetForBar(widgetId, cfg, "", false, items);
         }
 
         String align = (alignmentOverride != null && !alignmentOverride.isBlank()) ? alignmentOverride : cfg.touchBarAlignment;
@@ -367,21 +383,18 @@ public class TouchBarManager {
 
         // 5. Populate demo perspective
         if (widgetIds.contains("perspective")) {
-            String camStr = "";
-            if (!cfg.perspectiveIconOnly) {
-                camStr = (mc.options != null) ? switch (mc.options.getCameraType()) {
-                    case FIRST_PERSON -> "1st";
-                    case THIRD_PERSON_BACK -> "3rd";
-                    case THIRD_PERSON_FRONT -> "Front";
-                } : "1st";
-            }
+            LabelStyle pStyle = cfg.getLabelStyle("perspective", LabelStyle.ICON_TEXT);
+            String base = (mc.options != null) ? switch (mc.options.getCameraType()) {
+                case FIRST_PERSON -> "1st";
+                case THIRD_PERSON_BACK -> "3rd";
+                case THIRD_PERSON_FRONT -> "Front";
+            } : "1st";
+            String camStr = switch (pStyle) {
+                case ICON -> "";
+                case TEXT -> "\u0001" + base;
+                case ICON_TEXT -> base;
+            };
             TouchBarBridge.setPerspective(camStr);
-        }
-
-        // 6. Populate chat label
-        if (widgetIds.contains("chat")) {
-            String chatLbl = cfg.chatIconOnly ? "" : (cfg.chatLabel == null || cfg.chatLabel.isBlank() ? "Chat" : cfg.chatLabel);
-            TouchBarBridge.setChatLabel(chatLbl);
         }
     }
 
@@ -400,6 +413,21 @@ public class TouchBarManager {
                 TouchBarBridge.refresh();
             }
             return;
+        }
+
+        Object rm = mc.getResourceManager();
+        if (rm != null && rm != lastResourceManager) {
+            boolean hadPrevious = (lastResourceManager != null);
+            lastResourceManager = rm;
+            if (hadPrevious) {
+                ItemTextureResolver.clearCache();
+                hudIconsLoaded = false;
+                if (mc.gui != null && mc.gui.screen() instanceof TouchBarConfigScreen configScreen) {
+                    configScreen.syncPreviewFromManager();
+                } else if (isInGameTouchBarContext(mc)) {
+                    syncLayout();
+                }
+            }
         }
 
         // Check if currently inside the configuration or live activities editor
@@ -545,13 +573,19 @@ public class TouchBarManager {
         boolean hasPerspective = activeWidgets.contains("perspective");
         if (hasPerspective && mc.options != null) {
             CameraType cam = mc.options.getCameraType();
-            if (cam != lastCameraType || cfg.perspectiveIconOnly != lastPerspectiveIconOnly) {
+            LabelStyle pStyle = cfg.getLabelStyle("perspective", LabelStyle.ICON_TEXT);
+            if (cam != lastCameraType || pStyle != lastPerspectiveLabelStyle) {
                 lastCameraType = cam;
-                lastPerspectiveIconOnly = cfg.perspectiveIconOnly;
-                String camStr = cfg.perspectiveIconOnly ? "" : switch (cam) {
+                lastPerspectiveLabelStyle = pStyle;
+                String base = switch (cam) {
                     case FIRST_PERSON -> "1st";
                     case THIRD_PERSON_BACK -> "3rd";
                     case THIRD_PERSON_FRONT -> "Front";
+                };
+                String camStr = switch (pStyle) {
+                    case ICON -> "";
+                    case TEXT -> "\u0001" + base;
+                    case ICON_TEXT -> base;
                 };
                 TouchBarBridge.setPerspective(camStr);
             }
@@ -624,7 +658,9 @@ public class TouchBarManager {
                     closeMenu();
                 }
                 case TouchBarBridge.ACTION_MOD_ACTION -> {
-                    if (strValue != null && strValue.startsWith("litematica:")) {
+                    if ("builtin:settings".equals(strValue)) {
+                        mc.gui.setScreen(new TouchBarConfigScreen(mc.gui.screen()));
+                    } else if (strValue != null && strValue.startsWith("litematica:")) {
                         LitematicaIntegration.execute(strValue);
                     }
                 }
@@ -668,16 +704,25 @@ public class TouchBarManager {
         if (!CustomControlRegistry.isControlEnabled(ctrl)) return;
 
         String btnId = "com.timi2506.touchbar.plugin." + ctrl.getId();
-        String label = CustomControlRegistry.evaluateLabel(rc);
+        LabelStyle defaultStyle = ctrl.isIconOnly() ? LabelStyle.ICON : LabelStyle.ICON_TEXT;
+        LabelStyle style = ModConfig.get().getLabelStyle(ctrl.getWidgetId(), defaultStyle);
+        String label = style.showText() ? CustomControlRegistry.evaluateLabel(rc) : "";
+        byte[] rawIcon = ctrl.getIconPng();
+        if ((rawIcon == null || rawIcon.length == 0) && ctrl.getPreviewItem() != null && !ctrl.getPreviewItem().isEmpty()) {
+            rawIcon = ItemTextureResolver.getItemTexture(ctrl.getPreviewItem());
+        }
+        byte[] iconPng = style.showIcon() ? rawIcon : null;
+        boolean iconOnly = (style == LabelStyle.ICON);
+
         if (ctrl.getKind() == TouchBarControlKind.HOLD_KEY) {
             TouchBarBridge.registerPluginHoldButton(btnId, label, ctrl.getId(), ctrl.getBackgroundColor());
         } else {
             boolean active = CustomControlRegistry.evaluateActive(rc);
             float progress = CustomControlRegistry.evaluateProgress(rc);
             TouchBarBridge.registerPluginButton(
-                    btnId, label, ctrl.getId(), ctrl.isIconOnly(),
+                    btnId, label, ctrl.getId(), iconOnly,
                     ctrl.getBackgroundColor(), ctrl.getActiveColor(),
-                    active, progress, ctrl.getProgressColor(), ctrl.getIconPng()
+                    active, progress, ctrl.getProgressColor(), iconPng
             );
         }
         CustomControlRegistry.markVisible(ctrl.getId(), btnId);

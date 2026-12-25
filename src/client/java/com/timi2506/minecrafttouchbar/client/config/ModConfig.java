@@ -25,12 +25,15 @@ public class ModConfig {
     public boolean enabled = true;
     public boolean showEmptyHotbarSlots = false;
     public boolean hotbarShowItemCounts = true;
+    public boolean hotbarHideDefault = false;
     public boolean statsShowHealth = true;
     public boolean statsShowFood = true;
     public boolean statsShowArmor = true;
+    public boolean statsHideDefault = false;
     public boolean perspectiveIconOnly = false;
     public boolean chatIconOnly = false;
     public String chatLabel = "Chat";
+    public String settingsLabel = "Settings";
     public boolean enableLiveActivities = true;
     public boolean enableDebug = false;
     public String touchBarAlignment = "left";
@@ -117,18 +120,18 @@ public class ModConfig {
                     } else if (cfg.selectedProfileId == null || cfg.getProfileById(cfg.selectedProfileId) == null) {
                         cfg.selectedProfileId = cfg.profiles.get(0).id;
                     }
-                    // Strip removed holdable debug:f3 widget from legacy/menu/profile lists
+                    // Strip removed holdable debug:f3 and fn:* widgets from legacy/menu/profile lists
                     if (cfg.activeWidgetIds != null) {
-                        cfg.activeWidgetIds.removeIf("debug:f3"::equals);
+                        cfg.activeWidgetIds.removeIf(id -> "debug:f3".equals(id) || (id != null && id.startsWith("fn:")));
                     }
                     for (MenuEntry menu : cfg.menus) {
                         if (menu.activeWidgetIds != null) {
-                            menu.activeWidgetIds.removeIf("debug:f3"::equals);
+                            menu.activeWidgetIds.removeIf(id -> "debug:f3".equals(id) || (id != null && id.startsWith("fn:")));
                         }
                     }
                     for (ProfileEntry p : cfg.profiles) {
                         if (p.activeWidgetIds != null) {
-                            p.activeWidgetIds.removeIf("debug:f3"::equals);
+                            p.activeWidgetIds.removeIf(id -> "debug:f3".equals(id) || (id != null && id.startsWith("fn:")));
                         }
                     }
                     cfg.syncLegacyActiveWidgets();
@@ -294,6 +297,30 @@ public class ModConfig {
         Map<String, String> map = itemSettings.computeIfAbsent(itemKey, k -> new LinkedHashMap<>());
         map.put(optKey, value != null ? value : "");
         save();
+    }
+
+    public LabelStyle getLabelStyle(String itemKey, LabelStyle defaultStyle) {
+        String raw = getItemOption(itemKey, LabelStyle.OPTION_KEY, null);
+        if (raw != null && !raw.isBlank()) {
+            return LabelStyle.parse(raw, defaultStyle);
+        }
+        if ("perspective".equalsIgnoreCase(itemKey)) {
+            return perspectiveIconOnly ? LabelStyle.ICON : LabelStyle.ICON_TEXT;
+        }
+        if ("chat".equalsIgnoreCase(itemKey)) {
+            return chatIconOnly ? LabelStyle.ICON : LabelStyle.ICON_TEXT;
+        }
+        return defaultStyle != null ? defaultStyle : LabelStyle.ICON_TEXT;
+    }
+
+    public void setLabelStyle(String itemKey, LabelStyle style) {
+        LabelStyle resolved = style != null ? style : LabelStyle.ICON_TEXT;
+        if ("perspective".equalsIgnoreCase(itemKey)) {
+            perspectiveIconOnly = (resolved == LabelStyle.ICON);
+        } else if ("chat".equalsIgnoreCase(itemKey)) {
+            chatIconOnly = (resolved == LabelStyle.ICON);
+        }
+        setItemOption(itemKey, LabelStyle.OPTION_KEY, resolved.displayName());
     }
 
     public static Screen createConfigScreen(Screen parent) {

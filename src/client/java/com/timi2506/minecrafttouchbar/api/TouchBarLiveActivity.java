@@ -31,14 +31,17 @@ public class TouchBarLiveActivity {
     private final boolean startMinimized;
     private final String compactLabel;
     private final byte[] compactIconPng;
+    private final String compactIconItemId;
     private final float progress;
     private final LiveActivityProgressStyle progressStyle;
     private final int progressColor;
     private final boolean autoCountdownProgress;
     private final byte[] iconPng;
+    private final String iconItemId;
     private final ItemStack previewItem;
     private final int[] previewFace8x8;
     private final long durationMs;
+    private final long autoMinimizeAfterMs;
     private final LiveActivityPriority priority;
     private final List<LiveActivityButton> buttons;
     private final Runnable onDismiss;
@@ -58,6 +61,9 @@ public class TouchBarLiveActivity {
         this.startMinimized = builder.startMinimized;
         this.compactLabel = builder.compactLabel;
         this.compactIconPng = builder.compactIconPng != null ? builder.compactIconPng : builder.iconPng;
+        this.compactIconItemId = (builder.compactIconItemId != null && !builder.compactIconItemId.isEmpty())
+                ? builder.compactIconItemId
+                : builder.iconItemId;
         this.progress = builder.progress;
         this.autoCountdownProgress = builder.autoCountdownProgress;
         if (builder.progressStyle == LiveActivityProgressStyle.NONE
@@ -68,9 +74,11 @@ public class TouchBarLiveActivity {
         }
         this.progressColor = builder.progressColor != 0 ? builder.progressColor : builder.titleColor;
         this.iconPng = builder.iconPng;
+        this.iconItemId = builder.iconItemId;
         this.previewItem = builder.previewItem;
         this.previewFace8x8 = builder.previewFace8x8;
         this.durationMs = builder.durationMs;
+        this.autoMinimizeAfterMs = builder.autoMinimizeAfterMs;
         this.priority = builder.priority;
         this.buttons = Collections.unmodifiableList(new ArrayList<>(builder.buttons));
         this.onDismiss = builder.onDismiss;
@@ -129,7 +137,16 @@ public class TouchBarLiveActivity {
     }
 
     public byte[] getCompactIconPng() {
-        return compactIconPng != null ? compactIconPng : iconPng;
+        if (compactIconPng != null && compactIconPng.length > 0) {
+            return compactIconPng;
+        }
+        if (compactIconItemId != null && !compactIconItemId.isEmpty()) {
+            byte[] resolved = TouchBarIcons.fromItemId(compactIconItemId);
+            if (resolved != null && resolved.length > 0) {
+                return resolved;
+            }
+        }
+        return getIconPng();
     }
 
     public float getProgress() {
@@ -149,7 +166,19 @@ public class TouchBarLiveActivity {
     }
 
     public byte[] getIconPng() {
-        return iconPng;
+        if (iconPng != null && iconPng.length > 0) {
+            return iconPng;
+        }
+        if (iconItemId != null && !iconItemId.isEmpty()) {
+            byte[] resolved = TouchBarIcons.fromItemId(iconItemId);
+            if (resolved != null && resolved.length > 0) {
+                return resolved;
+            }
+        }
+        if (previewItem != null && !previewItem.isEmpty()) {
+            return TouchBarIcons.fromItemStack(previewItem);
+        }
+        return null;
     }
 
     public ItemStack getPreviewItem() {
@@ -162,6 +191,10 @@ public class TouchBarLiveActivity {
 
     public long getDurationMs() {
         return durationMs;
+    }
+
+    public long getAutoMinimizeAfterMs() {
+        return autoMinimizeAfterMs;
     }
 
     public LiveActivityPriority getPriority() {
@@ -196,9 +229,12 @@ public class TouchBarLiveActivity {
                 .autoCountdownProgress(this.autoCountdownProgress)
                 .iconPng(this.iconPng)
                 .durationMs(this.durationMs)
+                .autoMinimizeAfterMs(this.autoMinimizeAfterMs)
                 .priority(this.priority)
                 .onDismiss(this.onDismiss);
         b.compactIconPng = this.compactIconPng;
+        b.compactIconItemId = this.compactIconItemId;
+        b.iconItemId = this.iconItemId;
         b.previewItem = this.previewItem;
         b.previewFace8x8 = this.previewFace8x8;
         b.buttons.addAll(this.buttons);
@@ -224,14 +260,17 @@ public class TouchBarLiveActivity {
         private boolean startMinimized = false;
         private String compactLabel = "";
         private byte[] compactIconPng = null;
+        private String compactIconItemId = "";
         private float progress = -1.0f;
         private LiveActivityProgressStyle progressStyle = LiveActivityProgressStyle.NONE;
         private int progressColor = 0;
         private boolean autoCountdownProgress = false;
         private byte[] iconPng = null;
+        private String iconItemId = "";
         private ItemStack previewItem = ItemStack.EMPTY;
         private int[] previewFace8x8 = null;
         private long durationMs = 5000;
+        private long autoMinimizeAfterMs = 0;
         private LiveActivityPriority priority = LiveActivityPriority.NORMAL;
         private final List<LiveActivityButton> buttons = new ArrayList<>();
         private Runnable onDismiss = null;
@@ -305,17 +344,20 @@ public class TouchBarLiveActivity {
 
         public Builder compactIconPng(byte[] pngBytes) {
             this.compactIconPng = pngBytes;
+            this.compactIconItemId = "";
             return this;
         }
 
         public Builder compactIconItem(String itemId) {
-            this.compactIconPng = TouchBarIcons.fromItemId(itemId);
+            this.compactIconItemId = itemId != null ? itemId.trim() : "";
+            this.compactIconPng = null;
             return this;
         }
 
         public Builder compactIconItemStack(ItemStack stack) {
             if (stack != null && !stack.isEmpty()) {
-                this.compactIconPng = TouchBarIcons.fromItemStack(stack);
+                this.compactIconItemId = BuiltInRegistries.ITEM.getKey(stack.getItem()).toString();
+                this.compactIconPng = null;
             }
             return this;
         }
@@ -351,16 +393,18 @@ public class TouchBarLiveActivity {
 
         public Builder iconPng(byte[] pngBytes) {
             this.iconPng = pngBytes;
+            this.iconItemId = "";
             this.previewFace8x8 = null;
             return this;
         }
 
         public Builder iconItem(String itemId) {
-            this.iconPng = TouchBarIcons.fromItemId(itemId);
+            this.iconItemId = itemId != null ? itemId.trim() : "";
+            this.iconPng = null;
             this.previewFace8x8 = null;
-            if (itemId != null && !itemId.isEmpty()) {
+            if (!this.iconItemId.isEmpty()) {
                 try {
-                    Identifier ident = itemId.contains(":") ? Identifier.parse(itemId) : Identifier.fromNamespaceAndPath("minecraft", itemId);
+                    Identifier ident = this.iconItemId.contains(":") ? Identifier.parse(this.iconItemId) : Identifier.fromNamespaceAndPath("minecraft", this.iconItemId);
                     Item item = BuiltInRegistries.ITEM.getValue(ident);
                     if (item != null && item != Items.AIR) {
                         this.previewItem = McCompat.createItemStack(item);
@@ -374,7 +418,8 @@ public class TouchBarLiveActivity {
         public Builder iconItemStack(ItemStack stack) {
             if (stack != null && !stack.isEmpty()) {
                 this.previewItem = stack.copy();
-                this.iconPng = TouchBarIcons.fromItemStack(stack);
+                this.iconItemId = BuiltInRegistries.ITEM.getKey(stack.getItem()).toString();
+                this.iconPng = null;
                 this.previewFace8x8 = null;
             }
             return this;
@@ -393,6 +438,14 @@ public class TouchBarLiveActivity {
          */
         public Builder durationMs(long durationMs) {
             this.durationMs = Math.max(0, durationMs);
+            return this;
+        }
+
+        public Builder autoMinimizeAfterMs(long delayMs) {
+            this.autoMinimizeAfterMs = Math.max(0, delayMs);
+            if (delayMs > 0) {
+                this.minimizable = true;
+            }
             return this;
         }
 

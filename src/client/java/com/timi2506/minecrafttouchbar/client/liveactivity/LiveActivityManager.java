@@ -51,12 +51,14 @@ public final class LiveActivityManager {
     public static final class ActiveEntry {
         public TouchBarLiveActivity activity;
         public long startMs;
+        public long expandedAtMs;
         public float lastSentProgress = -2.0f;
         public String lastSentCompactLabel = null;
 
         ActiveEntry(TouchBarLiveActivity activity, long startMs) {
             this.activity = activity;
             this.startMs = startMs;
+            this.expandedAtMs = startMs;
         }
     }
 
@@ -166,6 +168,7 @@ public final class LiveActivityManager {
         if (expandedEntry != null && expandedEntry.activity.getId().equals(activity.getId())) {
             expandedEntry.activity = activity;
             expandedEntry.startMs = now;
+            expandedEntry.expandedAtMs = now;
             pushExpandedToNative(expandedEntry);
             return;
         }
@@ -328,6 +331,7 @@ public final class LiveActivityManager {
             addMinimizedEntry(expandedEntry);
         }
         expandedEntry = target;
+        expandedEntry.expandedAtMs = System.currentTimeMillis();
         syncMinimizedTrayToNative();
         pushExpandedToNative(expandedEntry);
     }
@@ -359,7 +363,7 @@ public final class LiveActivityManager {
         for (LiveActivityButton btn : activity.getButtons()) {
             TouchBarBridge.addLiveActivityButton(
                     btn.getId(),
-                    btn.getLabel(),
+                    btn.getNativeLabel(),
                     btn.getBackgroundColor(),
                     btn.getIconPng()
             );
@@ -440,7 +444,7 @@ public final class LiveActivityManager {
             syncMinimizedTrayToNative();
         }
 
-        // Check expiration & auto-countdown on expanded activity
+        // Check expiration, auto-minimize & auto-countdown on expanded activity
         if (expandedEntry != null) {
             long dur = expandedEntry.activity.getDurationMs();
             if (dur > 0 && (now - expandedEntry.startMs) >= dur) {
@@ -453,7 +457,12 @@ public final class LiveActivityManager {
                 }
                 TouchBarManager.onLiveActivityEnded();
             } else {
-                maybePushCountdownUpdate(expandedEntry);
+                long autoMin = expandedEntry.activity.getAutoMinimizeAfterMs();
+                if (autoMin > 0 && expandedEntry.activity.isMinimizable() && (now - expandedEntry.expandedAtMs) >= autoMin) {
+                    minimizeExpandedInternal();
+                } else {
+                    maybePushCountdownUpdate(expandedEntry);
+                }
             }
         }
     }

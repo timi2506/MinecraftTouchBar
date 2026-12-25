@@ -9,6 +9,7 @@ public class MenuEntry {
     public String name;
     public String iconItemId; // e.g. "minecraft:chest", "minecraft:compass"
     public boolean iconOnly;  // true = Only Icon, false = Icon & Text
+    public String labelStyle; // "Icon + Text", "Icon", or "Text"
     public List<String> activeWidgetIds = new ArrayList<>();
 
     public MenuEntry() {
@@ -32,6 +33,16 @@ public class MenuEntry {
     }
 
     public boolean isIconOnly() {
-        return iconOnly;
+        return getLabelStyle() == LabelStyle.ICON;
+    }
+
+    public LabelStyle getLabelStyle() {
+        return LabelStyle.parse(this.labelStyle, this.iconOnly ? LabelStyle.ICON : LabelStyle.ICON_TEXT);
+    }
+
+    public void setLabelStyle(LabelStyle style) {
+        LabelStyle resolved = style != null ? style : LabelStyle.ICON_TEXT;
+        this.labelStyle = resolved.displayName();
+        this.iconOnly = (resolved == LabelStyle.ICON);
     }
 }

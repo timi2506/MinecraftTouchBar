@@ -11,6 +11,7 @@ public class MacroEntry {
     public int width;
     public String iconItemId; // e.g. "minecraft:diamond_sword"
     public boolean iconOnly;  // true = Only Icon, false = Icon & Text
+    public String labelStyle; // "Icon + Text", "Icon", or "Text"
 
     public MacroEntry() {
         this("Home", "/home", MacroScope.GLOBAL, "", 1, "", false);
@@ -40,6 +41,16 @@ public class MacroEntry {
     }
 
     public boolean isIconOnly() {
-        return iconOnly;
+        return getLabelStyle() == LabelStyle.ICON;
+    }
+
+    public LabelStyle getLabelStyle() {
+        return LabelStyle.parse(this.labelStyle, this.iconOnly ? LabelStyle.ICON : LabelStyle.ICON_TEXT);
+    }
+
+    public void setLabelStyle(LabelStyle style) {
+        LabelStyle resolved = style != null ? style : LabelStyle.ICON_TEXT;
+        this.labelStyle = resolved.displayName();
+        this.iconOnly = (resolved == LabelStyle.ICON);
     }
 }

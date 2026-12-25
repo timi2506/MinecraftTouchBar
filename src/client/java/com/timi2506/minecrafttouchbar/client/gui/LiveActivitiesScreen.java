@@ -357,8 +357,9 @@ public class LiveActivitiesScreen extends TouchBarScreen {
         List<LiveActivityButton> buttons = activity.getButtons();
         for (int i = buttons.size() - 1; i >= 0; i--) {
             LiveActivityButton btn = buttons.get(i);
-            int bw = Math.max(40, font.width(btn.getLabel()) + 12);
+            String btnText = btn.getPreviewLabel();
             int bh = barH - 4;
+            int bw = btn.isIconOnly() ? bh : Math.max(40, font.width(btnText) + 12);
             int bx = contentRightX - bw;
             int by = barY + 2;
             boolean hoverBtn = mouseX >= bx && mouseX <= bx + bw && mouseY >= by && mouseY <= by + bh;
@@ -366,7 +367,7 @@ public class LiveActivitiesScreen extends TouchBarScreen {
             int baseBg = btn.getBackgroundColor() != 0 ? btn.getBackgroundColor() : 0xFF474747;
             int fillBg = hoverBtn ? TouchBarUi.mix(baseBg, 0xFFFFFFFF, 0.18f) : baseBg;
             extractor.fill(bx, by, bx + bw, by + bh, fillBg);
-            extractor.centeredText(font, btn.getLabel(), bx + bw / 2, by + (bh - 8) / 2, 0xFFFFFFFF);
+            extractor.centeredText(font, btnText, bx + bw / 2, by + (bh - 8) / 2, 0xFFFFFFFF);
             contentRightX = bx - 3;
         }
 
@@ -441,7 +442,8 @@ public class LiveActivitiesScreen extends TouchBarScreen {
         List<LiveActivityButton> buttons = activity.getButtons();
         for (int i = buttons.size() - 1; i >= 0; i--) {
             LiveActivityButton btn = buttons.get(i);
-            int bw = Math.max(40, font.width(btn.getLabel()) + 12);
+            String btnText = btn.getPreviewLabel();
+            int bw = btn.isIconOnly() ? (barH - 4) : Math.max(40, font.width(btnText) + 12);
             int bx = contentRightX - bw;
             if (mouseX >= bx && mouseX <= bx + bw) {
                 LiveActivityManager.onNativeButtonClick(i, btn.getId());

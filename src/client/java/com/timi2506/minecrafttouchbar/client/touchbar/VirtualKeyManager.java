@@ -34,14 +34,6 @@ public final class VirtualKeyManager {
     ) {
     }
 
-    public record FnKeyAction(
-            String id,
-            String widgetId,
-            String label,
-            int glfwKey
-    ) {
-    }
-
     private static final List<DebugAction> DEBUG_ACTIONS = List.of(
             new DebugAction("f3_g", "debug:f3_g", "F3+G Chunks", "F3+G", McCompat.inputConstant("KEY_G", 71), false, Items.SCAFFOLDING),
             new DebugAction("f3_b", "debug:f3_b", "F3+B Hitbox", "F3+B", McCompat.inputConstant("KEY_B", 66), false, Items.GLASS),
@@ -55,21 +47,6 @@ public final class VirtualKeyManager {
             new DebugAction("f3_i", "debug:f3_i", "F3+I CopyData", "F3+I", McCompat.inputConstant("KEY_I", 73), false, Items.COMMAND_BLOCK),
             new DebugAction("f3_f4", "debug:f3_f4", "F3+F4 Mode", "F3+F4", McCompat.inputConstant("KEY_F4", 293), false, Items.NETHER_STAR),
             new DebugAction("f3_f6", "debug:f3_f6", "F3+F6 Opts", "F3+F6", McCompat.inputConstant("KEY_F6", 295), false, Items.COMPARATOR)
-    );
-
-    private static final List<FnKeyAction> FN_KEY_ACTIONS = List.of(
-            new FnKeyAction("f1", "fn:f1", "F1", McCompat.inputConstant("KEY_F1", 290)),
-            new FnKeyAction("f2", "fn:f2", "F2", McCompat.inputConstant("KEY_F2", 291)),
-            new FnKeyAction("f3", "fn:f3", "F3", McCompat.inputConstant("KEY_F3", 292)),
-            new FnKeyAction("f4", "fn:f4", "F4", McCompat.inputConstant("KEY_F4", 293)),
-            new FnKeyAction("f5", "fn:f5", "F5", McCompat.inputConstant("KEY_F5", 294)),
-            new FnKeyAction("f6", "fn:f6", "F6", McCompat.inputConstant("KEY_F6", 295)),
-            new FnKeyAction("f7", "fn:f7", "F7", McCompat.inputConstant("KEY_F7", 296)),
-            new FnKeyAction("f8", "fn:f8", "F8", McCompat.inputConstant("KEY_F8", 297)),
-            new FnKeyAction("f9", "fn:f9", "F9", McCompat.inputConstant("KEY_F9", 298)),
-            new FnKeyAction("f10", "fn:f10", "F10", McCompat.inputConstant("KEY_F10", 299)),
-            new FnKeyAction("f11", "fn:f11", "F11", McCompat.inputConstant("KEY_F11", 300)),
-            new FnKeyAction("f12", "fn:f12", "F12", McCompat.inputConstant("KEY_F12", 301))
     );
 
     private static final int SYNTHETIC_DEBUG_KEY = 0x5442;
@@ -92,20 +69,6 @@ public final class VirtualKeyManager {
         return null;
     }
 
-    public static List<FnKeyAction> getFnKeyActions() {
-        return FN_KEY_ACTIONS;
-    }
-
-    public static FnKeyAction getFnKeyActionByWidgetId(String widgetId) {
-        if (widgetId == null) return null;
-        for (FnKeyAction action : FN_KEY_ACTIONS) {
-            if (action.widgetId().equalsIgnoreCase(widgetId)) {
-                return action;
-            }
-        }
-        return null;
-    }
-
     public static List<String> getDefaultDebugMenuWidgetIds() {
         return List.of(
                 "debug:f3_g",
@@ -118,14 +81,6 @@ public final class VirtualKeyManager {
                 "debug:f3_t",
                 "debug:f3_d"
         );
-    }
-
-    public static List<String> getDefaultFnMenuWidgetIds() {
-        List<String> ids = new ArrayList<>(FN_KEY_ACTIONS.size());
-        for (FnKeyAction fn : FN_KEY_ACTIONS) {
-            ids.add(fn.widgetId());
-        }
-        return ids;
     }
 
     public static boolean isKeyHeld(int glfwKey) {

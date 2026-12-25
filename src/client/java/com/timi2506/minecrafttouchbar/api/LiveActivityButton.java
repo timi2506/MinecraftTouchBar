@@ -7,6 +7,7 @@ package com.timi2506.minecrafttouchbar.api;
 public class LiveActivityButton {
     private final String id;
     private final String label;
+    private final String sfSymbol;
     private final int backgroundColor;
     private final byte[] iconPng;
     private final boolean closeOnClick;
@@ -15,6 +16,7 @@ public class LiveActivityButton {
     private LiveActivityButton(Builder builder) {
         this.id = builder.id;
         this.label = builder.label;
+        this.sfSymbol = builder.sfSymbol;
         this.backgroundColor = builder.backgroundColor;
         this.iconPng = builder.iconPng;
         this.closeOnClick = builder.closeOnClick;
@@ -27,6 +29,31 @@ public class LiveActivityButton {
 
     public String getLabel() {
         return label;
+    }
+
+    public String getSfSymbol() {
+        return sfSymbol;
+    }
+
+    public String getNativeLabel() {
+        if (sfSymbol != null && !sfSymbol.isEmpty()) {
+            return label.isEmpty() ? ("sf:" + sfSymbol) : ("sf:" + sfSymbol + "|" + label);
+        }
+        return label;
+    }
+
+    public String getPreviewLabel() {
+        if (label != null && !label.isEmpty()) {
+            return label;
+        }
+        if ("checkmark".equals(sfSymbol)) return "✔";
+        if ("xmark".equals(sfSymbol)) return "✖";
+        return sfSymbol != null ? sfSymbol : "";
+    }
+
+    public boolean isIconOnly() {
+        return (label == null || label.isEmpty())
+                && ((sfSymbol != null && !sfSymbol.isEmpty()) || (iconPng != null && iconPng.length > 0));
     }
 
     /**
@@ -55,6 +82,7 @@ public class LiveActivityButton {
     public static final class Builder {
         private final String id;
         private final String label;
+        private String sfSymbol = "";
         private int backgroundColor = 0;
         private byte[] iconPng = null;
         private boolean closeOnClick = true;
@@ -67,6 +95,11 @@ public class LiveActivityButton {
 
         public Builder backgroundColor(int argbColor) {
             this.backgroundColor = argbColor;
+            return this;
+        }
+
+        public Builder sfSymbol(String symbolName) {
+            this.sfSymbol = symbolName != null ? symbolName.trim() : "";
             return this;
         }
 

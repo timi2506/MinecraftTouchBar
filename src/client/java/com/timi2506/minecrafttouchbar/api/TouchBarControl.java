@@ -29,6 +29,7 @@ public class TouchBarControl {
     private final String label;
     private final TouchBarControlKind kind;
     private final byte[] iconPng;
+    private final String iconItemId;
     private final ItemStack previewItem;
     private final int[] previewFace8x8;
     private final boolean iconOnly;
@@ -55,6 +56,7 @@ public class TouchBarControl {
         this.label = builder.label;
         this.kind = builder.kind;
         this.iconPng = builder.iconPng;
+        this.iconItemId = builder.iconItemId;
         this.previewItem = builder.previewItem;
         this.previewFace8x8 = builder.previewFace8x8;
         this.iconOnly = builder.iconOnly;
@@ -106,7 +108,19 @@ public class TouchBarControl {
     }
 
     public byte[] getIconPng() {
-        return iconPng;
+        if (iconPng != null && iconPng.length > 0) {
+            return iconPng;
+        }
+        if (iconItemId != null && !iconItemId.isEmpty()) {
+            byte[] resolved = TouchBarIcons.fromItemId(iconItemId);
+            if (resolved != null && resolved.length > 0) {
+                return resolved;
+            }
+        }
+        if (previewItem != null && !previewItem.isEmpty()) {
+            return TouchBarIcons.fromItemStack(previewItem);
+        }
+        return null;
     }
 
     public ItemStack getPreviewItem() {
@@ -202,6 +216,7 @@ public class TouchBarControl {
         private String label = "";
         private TouchBarControlKind kind = TouchBarControlKind.BUTTON;
         private byte[] iconPng = null;
+        private String iconItemId = "";
         private ItemStack previewItem = ItemStack.EMPTY;
         private int[] previewFace8x8 = null;
         private boolean iconOnly = false;
@@ -255,16 +270,18 @@ public class TouchBarControl {
 
         public Builder iconPng(byte[] pngBytes) {
             this.iconPng = pngBytes;
+            this.iconItemId = "";
             this.previewFace8x8 = null;
             return this;
         }
 
         public Builder iconItem(String itemId) {
-            this.iconPng = TouchBarIcons.fromItemId(itemId);
+            this.iconItemId = itemId != null ? itemId.trim() : "";
+            this.iconPng = null;
             this.previewFace8x8 = null;
-            if (itemId != null && !itemId.isEmpty()) {
+            if (!this.iconItemId.isEmpty()) {
                 try {
-                    Identifier ident = itemId.contains(":") ? Identifier.parse(itemId) : Identifier.fromNamespaceAndPath("minecraft", itemId);
+                    Identifier ident = this.iconItemId.contains(":") ? Identifier.parse(this.iconItemId) : Identifier.fromNamespaceAndPath("minecraft", this.iconItemId);
                     Item item = BuiltInRegistries.ITEM.getValue(ident);
                     if (item != null && item != Items.AIR) {
                         this.previewItem = McCompat.createItemStack(item);
@@ -278,7 +295,8 @@ public class TouchBarControl {
         public Builder iconItemStack(ItemStack stack) {
             if (stack != null && !stack.isEmpty()) {
                 this.previewItem = stack.copy();
-                this.iconPng = TouchBarIcons.fromItemStack(stack);
+                this.iconItemId = BuiltInRegistries.ITEM.getKey(stack.getItem()).toString();
+                this.iconPng = null;
                 this.previewFace8x8 = null;
             }
             return this;

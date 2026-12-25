@@ -12,7 +12,11 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.network.chat.ClickEvent;
 import net.minecraft.network.chat.Component;
 
+import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -86,6 +90,12 @@ public class TpaRequestPlugin implements MinecraftTouchBarPlugin {
     private static final Pattern CMD_PLAYER_ARG_PATTERN = Pattern.compile(
             "(?i)^/?(?:[a-z0-9_]+:)?(?:cmi\\s+)?(?:tpaccept|tpyes|tpallow|tpaaccept|etpaccept)\\s+([A-Za-z0-9_]{3,16})(?:\\s.*)?$"
     );
+    private static final Pattern TPA_RESOLVED_PATTERN = Pattern.compile(
+            "(?i)(?:teleport(?:ations)?[- ]?anfrage.*?(?:angenommen|akzeptiert|abgelehnt|abgebrochen|zurückgezogen|abgelaufen|verfallen)|anfrage.*?(?:angenommen|akzeptiert|abgelehnt|abgebrochen|zurückgezogen|abgelaufen|verfallen)|(?:wird|teleportiert sich)\\s+zu\\s+dir\\s+teleportiert|keine\\s+(?:offene|aktive).*anfrage|teleport\\s+request.*?(?:accepted|denied|declined|rejected|cancelled|canceled|expired|timed\\s+out)|accepting\\s+teleport\\s+request|you\\s+(?:accepted|denied|declined|rejected).*?teleport|cancelled\\s+(?:their|his|her)\\s+teleport\\s+request|no\\s+pending\\s+teleport)"
+    );
+
+    private static final Set<String> ACTIVE_TPA_IDS = ConcurrentHashMap.newKeySet();
+    private static final Map<String, String> ACTIVE_TPA_BY_REQ_ID = new ConcurrentHashMap<>();
 
     private static final class PendingTpa {
         String sender;
@@ -272,6 +282,37 @@ public class TpaRequestPlugin implements MinecraftTouchBarPlugin {
             lastPending = standalone;
 
             showTpaAlert(standalone);
+        } else if (!ACTIVE_TPA_IDS.isEmpty() && TPA_RESOLVED_PATTERN.matcher(trimmedLine).find()) {
+            dismissMatchingTpa(requestId, trimmedLine);
+        }
+    }
+
+    private static void dismissMatchingTpa(String requestId, String line) {
+        if (requestId != null && !requestId.isEmpty()) {
+            String actId = ACTIVE_TPA_BY_REQ_ID.remove(requestId);
+            if (actId != null) {
+                ACTIVE_TPA_IDS.remove(actId);
+                TouchBarAPI.dismissLiveActivity(actId);
+                return;
+            }
+        }
+        String lower = line.toLowerCase();
+        List<String> matched = new ArrayList<>();
+        for (String actId : ACTIVE_TPA_IDS) {
+            if (actId.startsWith("tpa:")) {
+                String name = actId.substring("tpa:".length());
+                if (!name.isEmpty() && !"demo".equals(name) && lower.contains(name)) {
+                    matched.add(actId);
+                }
+            }
+        }
+        if (matched.isEmpty()) {
+            matched.addAll(ACTIVE_TPA_IDS);
+        }
+        for (String actId : matched) {
+            ACTIVE_TPA_IDS.remove(actId);
+            ACTIVE_TPA_BY_REQ_ID.values().removeIf(actId::equals);
+            TouchBarAPI.dismissLiveActivity(actId);
         }
     }
 
@@ -349,10 +390,13 @@ public class TpaRequestPlugin implements MinecraftTouchBarPlugin {
             subtitle += " • ID " + req.requestId;
         }
 
-        String acceptLabel = req.german ? "✔ Ja" : "✔ Accept";
-        String denyLabel = req.german ? "✖ Nein" : "✖ Deny";
+        String activityId = "tpa:" + req.sender.toLowerCase();
+        ACTIVE_TPA_IDS.add(activityId);
+        if (req.requestId != null && !req.requestId.isEmpty()) {
+            ACTIVE_TPA_BY_REQ_ID.put(req.requestId, activityId);
+        }
 
-        TouchBarLiveActivity alert = TouchBarLiveActivity.builder("tpa:" + req.sender.toLowerCase())
+        TouchBarLiveActivity alert = TouchBarLiveActivity.builder(activityId)
                 .pluginId(PLUGIN_ID)
                 .title(title)
                 .subtitle(subtitle)
@@ -363,25 +407,43 @@ public class TpaRequestPlugin implements MinecraftTouchBarPlugin {
                 .flashCount(0)
                 .dismissible(true)
                 .minimizable(true)
-                .autoCountdownProgress(true)
-                .progressStyle(LiveActivityProgressStyle.RING)
-                .progressColor(req.tpaHere ? 0xFFFF55FF : 0xFF55FFFF)
+                .autoMinimizeAfterMs(6000)
+                .compactLabel("TPA")
+                .autoCountdownProgress(false)
+                .progressStyle(LiveActivityProgressStyle.NONE)
                 .iconPlayerHead(req.sender)
-                .addButton(LiveActivityButton.builder("accept", acceptLabel)
+                .addButton(LiveActivityButton.builder("accept", "")
+                        .sfSymbol("checkmark")
                         .backgroundColor(0xFF1E6B24)
                         .closeOnClick(true)
-                        .onClick(() -> TouchBarAPI.sendPlayerCommand(req.acceptCommand))
+                        .onClick(() -> {
+                            cleanupTpaTracking(activityId, req.requestId);
+                            TouchBarAPI.sendPlayerCommand(req.acceptCommand);
+                        })
                         .build())
-                .addButton(LiveActivityButton.builder("deny", denyLabel)
+                .addButton(LiveActivityButton.builder("deny", "")
+                        .sfSymbol("xmark")
                         .backgroundColor(0xFF7A1C1C)
                         .closeOnClick(true)
-                        .onClick(() -> TouchBarAPI.sendPlayerCommand(req.denyCommand))
+                        .onClick(() -> {
+                            cleanupTpaTracking(activityId, req.requestId);
+                            TouchBarAPI.sendPlayerCommand(req.denyCommand);
+                        })
                         .build())
-                .durationMs(20000)
+                .onDismiss(() -> cleanupTpaTracking(activityId, req.requestId))
+                .durationMs(0)
                 .priority(LiveActivityPriority.HIGH)
                 .build();
 
         TouchBarAPI.showLiveActivity(alert);
+    }
+
+    private static void cleanupTpaTracking(String activityId, String requestId) {
+        ACTIVE_TPA_IDS.remove(activityId);
+        if (requestId != null && !requestId.isEmpty()) {
+            ACTIVE_TPA_BY_REQ_ID.remove(requestId, activityId);
+        }
+        ACTIVE_TPA_BY_REQ_ID.values().removeIf(activityId::equals);
     }
 
     public static void triggerDemoTpaRequest() {
@@ -397,7 +459,11 @@ public class TpaRequestPlugin implements MinecraftTouchBarPlugin {
                 ? "Möchte, dass du zu ihm/ihr kommst"
                 : "Möchte sich zu dir teleportieren") + " • ID " + reqId;
 
-        TouchBarLiveActivity demo = TouchBarLiveActivity.builder("tpa:demo")
+        String activityId = "tpa:demo";
+        ACTIVE_TPA_IDS.add(activityId);
+        ACTIVE_TPA_BY_REQ_ID.put(reqId, activityId);
+
+        TouchBarLiveActivity demo = TouchBarLiveActivity.builder(activityId)
                 .pluginId(PLUGIN_ID)
                 .title((tpaHere ? "TPA Here: " : "TPA: ") + sender)
                 .subtitle(subtitle)
@@ -408,21 +474,31 @@ public class TpaRequestPlugin implements MinecraftTouchBarPlugin {
                 .flashCount(0)
                 .dismissible(true)
                 .minimizable(true)
-                .autoCountdownProgress(true)
-                .progressStyle(LiveActivityProgressStyle.RING)
-                .progressColor(tpaHere ? 0xFFFF55FF : 0xFF55FFFF)
+                .autoMinimizeAfterMs(6000)
+                .compactLabel("TPA")
+                .autoCountdownProgress(false)
+                .progressStyle(LiveActivityProgressStyle.NONE)
                 .iconPlayerHead(sender)
-                .addButton(LiveActivityButton.builder("accept", "✔ Ja")
+                .addButton(LiveActivityButton.builder("accept", "")
+                        .sfSymbol("checkmark")
                         .backgroundColor(0xFF1E6B24)
                         .closeOnClick(true)
-                        .onClick(() -> sendFeedbackMessage("§a[TouchBar] §fExecuted §e/ja §ffor TPA ID " + reqId + " (" + sender + ")"))
+                        .onClick(() -> {
+                            cleanupTpaTracking(activityId, reqId);
+                            sendFeedbackMessage("§a[TouchBar] §fExecuted §e/ja §ffor TPA ID " + reqId + " (" + sender + ")");
+                        })
                         .build())
-                .addButton(LiveActivityButton.builder("deny", "✖ Nein")
+                .addButton(LiveActivityButton.builder("deny", "")
+                        .sfSymbol("xmark")
                         .backgroundColor(0xFF7A1C1C)
                         .closeOnClick(true)
-                        .onClick(() -> sendFeedbackMessage("§c[TouchBar] §fExecuted §e/nein §ffor TPA ID " + reqId + " (" + sender + ")"))
+                        .onClick(() -> {
+                            cleanupTpaTracking(activityId, reqId);
+                            sendFeedbackMessage("§c[TouchBar] §fExecuted §e/nein §ffor TPA ID " + reqId + " (" + sender + ")");
+                        })
                         .build())
-                .durationMs(20000)
+                .onDismiss(() -> cleanupTpaTracking(activityId, reqId))
+                .durationMs(0)
                 .priority(LiveActivityPriority.HIGH)
                 .build();
 

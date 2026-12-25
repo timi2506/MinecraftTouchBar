@@ -23,6 +23,12 @@ public final class BuiltInWidgetSettings {
                     "Show Item Counts",
                     "Display stack count numbers on hotbar slots",
                     true
+            ),
+            TouchBarControlOption.toggle(
+                    "hideDefaultHotbar",
+                    "Hide Default Hotbar",
+                    "Hide the in-game hotbar while the Touch Bar hotbar is visible",
+                    false
             )
     );
 
@@ -44,30 +50,36 @@ public final class BuiltInWidgetSettings {
                     "Show Armor",
                     "Display armor icon and defense points when wearing armor",
                     true
+            ),
+            TouchBarControlOption.toggle(
+                    "hideDefaultStatusHud",
+                    "Hide Default Status HUD",
+                    "Hide in-game hearts, hunger & armor while Touch Bar Status HUD is visible",
+                    false
             )
     );
 
     private static final List<TouchBarControlOption> PERSPECTIVE_OPTIONS = List.of(
-            TouchBarControlOption.toggle(
-                    "iconOnly",
-                    "Icon Only",
-                    "Show only the spyglass icon without 1st/3rd/Front text",
-                    false
-            )
+            LabelStyle.createOption(LabelStyle.ICON_TEXT)
     );
 
     private static final List<TouchBarControlOption> CHAT_OPTIONS = List.of(
-            TouchBarControlOption.toggle(
-                    "iconOnly",
-                    "Icon Only",
-                    "Show only the chat icon without a text label",
-                    false
-            ),
+            LabelStyle.createOption(LabelStyle.ICON_TEXT),
             TouchBarControlOption.text(
                     "label",
                     "Button Label",
                     "Custom text shown next to the chat icon",
                     "Chat"
+            )
+    );
+
+    private static final List<TouchBarControlOption> SETTINGS_OPTIONS = List.of(
+            LabelStyle.createOption(LabelStyle.ICON_TEXT),
+            TouchBarControlOption.text(
+                    "label",
+                    "Button Label",
+                    "Custom text shown on the TouchBar Settings button",
+                    "Settings"
             )
     );
 
@@ -85,6 +97,7 @@ public final class BuiltInWidgetSettings {
             case "stats" -> STATS_OPTIONS;
             case "perspective" -> PERSPECTIVE_OPTIONS;
             case "chat" -> CHAT_OPTIONS;
+            case "settings" -> SETTINGS_OPTIONS;
             default -> List.of();
         };
     }
@@ -96,6 +109,7 @@ public final class BuiltInWidgetSettings {
             case "stats" -> "Status HUD Settings";
             case "perspective" -> "Perspective Settings";
             case "chat" -> "Chat Button Settings";
+            case "settings" -> "TouchBar Settings";
             default -> "Widget Settings";
         };
     }
@@ -107,6 +121,7 @@ public final class BuiltInWidgetSettings {
             case "stats" -> McCompat.createItemStack(Items.GOLDEN_APPLE);
             case "perspective" -> McCompat.createItemStack(Items.SPYGLASS);
             case "chat" -> McCompat.createItemStack(Items.WRITABLE_BOOK);
+            case "settings" -> McCompat.createItemStack(Items.COMPARATOR);
             default -> ItemStack.EMPTY;
         };
     }
@@ -120,21 +135,28 @@ public final class BuiltInWidgetSettings {
             case "hotbar" -> switch (k) {
                 case "showEmptySlots" -> cfg.showEmptyHotbarSlots;
                 case "showItemCounts" -> cfg.hotbarShowItemCounts;
+                case "hideDefaultHotbar" -> cfg.hotbarHideDefault;
                 default -> opt.getDefaultBoolean();
             };
             case "stats" -> switch (k) {
                 case "showHealth" -> cfg.statsShowHealth;
                 case "showFood" -> cfg.statsShowFood;
                 case "showArmor" -> cfg.statsShowArmor;
+                case "hideDefaultStatusHud" -> cfg.statsHideDefault;
                 default -> opt.getDefaultBoolean();
             };
             case "perspective" -> switch (k) {
-                case "iconOnly" -> cfg.perspectiveIconOnly;
-                default -> opt.getDefaultBoolean();
+                case LabelStyle.OPTION_KEY -> cfg.getLabelStyle("perspective", LabelStyle.ICON_TEXT).displayName();
+                default -> opt.getDefaultString();
             };
             case "chat" -> switch (k) {
-                case "iconOnly" -> cfg.chatIconOnly;
+                case LabelStyle.OPTION_KEY -> cfg.getLabelStyle("chat", LabelStyle.ICON_TEXT).displayName();
                 case "label" -> cfg.chatLabel != null ? cfg.chatLabel : "Chat";
+                default -> opt.getDefaultString();
+            };
+            case "settings" -> switch (k) {
+                case LabelStyle.OPTION_KEY -> cfg.getLabelStyle("settings", LabelStyle.ICON_TEXT).displayName();
+                case "label" -> cfg.settingsLabel != null ? cfg.settingsLabel : "Settings";
                 default -> opt.getDefaultString();
             };
             default -> null;
@@ -150,18 +172,32 @@ public final class BuiltInWidgetSettings {
             case "hotbar" -> {
                 if ("showEmptySlots".equals(k)) cfg.showEmptyHotbarSlots = Boolean.TRUE.equals(value);
                 else if ("showItemCounts".equals(k)) cfg.hotbarShowItemCounts = Boolean.TRUE.equals(value);
+                else if ("hideDefaultHotbar".equals(k)) cfg.hotbarHideDefault = Boolean.TRUE.equals(value);
             }
             case "stats" -> {
                 if ("showHealth".equals(k)) cfg.statsShowHealth = Boolean.TRUE.equals(value);
                 else if ("showFood".equals(k)) cfg.statsShowFood = Boolean.TRUE.equals(value);
                 else if ("showArmor".equals(k)) cfg.statsShowArmor = Boolean.TRUE.equals(value);
+                else if ("hideDefaultStatusHud".equals(k)) cfg.statsHideDefault = Boolean.TRUE.equals(value);
             }
             case "perspective" -> {
-                if ("iconOnly".equals(k)) cfg.perspectiveIconOnly = Boolean.TRUE.equals(value);
+                if (LabelStyle.OPTION_KEY.equals(k)) {
+                    cfg.setLabelStyle("perspective", LabelStyle.parse(value != null ? value.toString() : null, LabelStyle.ICON_TEXT));
+                }
             }
             case "chat" -> {
-                if ("iconOnly".equals(k)) cfg.chatIconOnly = Boolean.TRUE.equals(value);
-                else if ("label".equals(k)) cfg.chatLabel = value != null ? value.toString() : "Chat";
+                if (LabelStyle.OPTION_KEY.equals(k)) {
+                    cfg.setLabelStyle("chat", LabelStyle.parse(value != null ? value.toString() : null, LabelStyle.ICON_TEXT));
+                } else if ("label".equals(k)) {
+                    cfg.chatLabel = value != null ? value.toString() : "Chat";
+                }
+            }
+            case "settings" -> {
+                if (LabelStyle.OPTION_KEY.equals(k)) {
+                    cfg.setLabelStyle("settings", LabelStyle.parse(value != null ? value.toString() : null, LabelStyle.ICON_TEXT));
+                } else if ("label".equals(k)) {
+                    cfg.settingsLabel = value != null ? value.toString() : "Settings";
+                }
             }
         }
         cfg.save();

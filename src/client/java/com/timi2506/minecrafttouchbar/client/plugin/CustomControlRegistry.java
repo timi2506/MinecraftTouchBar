@@ -3,6 +3,7 @@ package com.timi2506.minecrafttouchbar.client.plugin;
 import com.timi2506.minecrafttouchbar.MinecraftTouchBar;
 import com.timi2506.minecrafttouchbar.api.TouchBarControl;
 import com.timi2506.minecrafttouchbar.api.TouchBarControlKind;
+import com.timi2506.minecrafttouchbar.client.config.LabelStyle;
 import com.timi2506.minecrafttouchbar.client.config.ModConfig;
 import com.timi2506.minecrafttouchbar.client.liveactivity.LiveActivityManager;
 import com.timi2506.minecrafttouchbar.client.touchbar.TouchBarBridge;
@@ -380,7 +381,11 @@ public final class CustomControlRegistry {
         if (rc.visibleNativeId == null || !TouchBarBridge.isSupported()) {
             return;
         }
-        String label = rc.control.isIconOnly() && rc.control.getIconPng() != null ? "" : evaluateLabel(rc);
+        LabelStyle defaultStyle = rc.control.isIconOnly() ? LabelStyle.ICON : LabelStyle.ICON_TEXT;
+        LabelStyle style = ModConfig.get().getLabelStyle(rc.control.getWidgetId(), defaultStyle);
+        boolean hasIcon = (rc.control.getIconPng() != null && rc.control.getIconPng().length > 0)
+                || (rc.control.getPreviewItem() != null && !rc.control.getPreviewItem().isEmpty());
+        String label = (style == LabelStyle.ICON && hasIcon) ? "" : evaluateLabel(rc);
         boolean active = evaluateActive(rc);
         float progress = evaluateProgress(rc);
 
